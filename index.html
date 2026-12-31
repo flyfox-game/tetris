@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="day">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="description" content="叠彩 · PASTEL STACK — 纯 HTML、CSS、原生 JavaScript 与 Canvas 2D 打造的浅色系俄罗斯方块。支持白昼 / 黑夜模式、简单 / 中等 / 复杂三档难度、四档消行音效、历史统计与战绩海报分享，零依赖、离线双击即玩。">
+  <meta name="theme-color" content="#F1EFE7">
+  <title>叠彩 · PASTEL STACK — 浅色系俄罗斯方块</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23202A44'/%3E%3Crect x='8' y='8' width='22' height='22' rx='6' fill='%23C5B3F0'/%3E%3Crect x='34' y='8' width='22' height='22' rx='6' fill='%23FFB3C1'/%3E%3Crect x='8' y='34' width='22' height='22' rx='6' fill='%23A9C8F5'/%3E%3Crect x='34' y='34' width='22' height='22' rx='6' fill='%23B8E6B0'/%3E%3C/svg%3E">
+  <script>
+    // 样式加载前恢复上次的昼夜偏好，避免首屏闪烁
+    try {
+      var __prefs = JSON.parse(localStorage.getItem('pastel-stack-prefs-v1') || '{}');
+      if (__prefs.theme === 'night') document.documentElement.setAttribute('data-theme', 'night');
+    } catch (e) { /* 本地存储不可用时忽略 */ }
+  </script>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app" data-state="menu" data-overlay="none">
+    <!-- 背景装饰：巨大的浅色积木与柔和光斑 -->
+    <div class="bg-decor" aria-hidden="true">
+      <span class="bg-glow bg-glow--a"></span>
+      <span class="bg-glow bg-glow--b"></span>
+      <span class="bg-piece bg-piece--a"></span>
+      <span class="bg-piece bg-piece--b"></span>
+      <span class="bg-piece bg-piece--c"></span>
+    </div>
+
+    <!-- 顶栏 -->
+    <header class="topbar" id="topbar">
+      <button class="brand" id="brandBtn" type="button" aria-label="叠彩 PASTEL STACK — 返回主菜单" title="返回主菜单">
+        <span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <span class="brand-name">叠彩</span>
+        <span class="brand-sub">PASTEL STACK</span>
+      </button>
+      <div class="top-actions">
+        <div class="theme-switch" role="group" aria-label="昼夜模式切换">
+          <button type="button" class="theme-opt is-active" id="themeDay" data-theme-choice="day" aria-pressed="true" title="切换到白昼模式 (N)">
+            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+              <circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/>
+              <path d="M8 1v2M8 13v2M1 8h2M13 8h2M3.2 3.2l1.4 1.4M11.4 11.4l1.4 1.4M12.8 3.2l-1.4 1.4M4.6 11.4l-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+            </svg>
+            <span>白昼</span>
+          </button>
+          <button type="button" class="theme-opt" id="themeNight" data-theme-choice="night" aria-pressed="false" title="切换到黑夜模式 (N)">
+            <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+              <path fill="currentColor" d="M13.4 10.2A5.7 5.7 0 0 1 5.8 2.6a5.8 5.8 0 1 0 7.6 7.6Z"/>
+            </svg>
+            <span>黑夜</span>
+          </button>
+        </div>
+        <button type="button" class="chip-btn" id="soundBtn" aria-pressed="true" aria-label="静音 / 恢复全部声音" title="静音 / 恢复全部声音 (M)">
+          <svg class="icon-sound-on" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d="M2 5.6h2.3L7.6 3v10L4.3 10.4H2z"/>
+            <path d="M9.8 5.2a3.9 3.9 0 0 1 0 5.6M11.8 3.2a6.8 6.8 0 0 1 0 9.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+          </svg>
+          <svg class="icon-sound-off" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d="M2 5.6h2.3L7.6 3v10L4.3 10.4H2z"/>
+            <path d="M10.2 5.8l4 4.4M14.2 5.8l-4 4.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/>
+          </svg>
+          <span id="soundLabel">音效 开</span>
+          <kbd class="chip-btn__key" aria-hidden="true">M</kbd>
+        </button>
+        <button type="button" class="chip-btn" id="historyBtn" aria-label="历史记录与分享" title="历史记录与分享 (L)">
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" d="M8 4.2v4.2l2.8 1.6M2.4 8a5.6 5.6 0 1 0 1.5-3.8M2.3 2.6v2.7h2.7"/>
+          </svg>
+          <span>历史</span>
+          <kbd class="chip-btn__key" aria-hidden="true">L</kbd>
+        </button>
+        <button type="button" class="chip-btn" id="pauseBtn" aria-label="暂停游戏" title="暂停 / 继续 (P)" hidden>
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <rect x="3.4" y="2.8" width="3.2" height="10.4" rx="0.8" fill="currentColor"/>
+            <rect x="9.4" y="2.8" width="3.2" height="10.4" rx="0.8" fill="currentColor"/>
+          </svg>
+          <span id="pauseLabel">暂停</span>
+        </button>
+        <a class="github-link" href="https://github.com/flyfox-game/tetris.git" target="_blank" rel="noopener noreferrer" aria-label="在 GitHub 查看本项目源码（https://github.com/flyfox-game/tetris.git）" title="https://github.com/flyfox-game/tetris.git">
+          <svg viewBox="0 0 16 16" aria-hidden="true" focusable="false">
+            <path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-2.92-.88-2.92-2.95 0-.66.23-1.2.61-1.63-.06-.15-.27-.76.06-1.58 0 0 .57-.18 1.87.7.54-.15 1.12-.23 1.7-.23.58 0 1.16.08 1.7.23 1.3-.88 1.87-.7 1.87-.7.33.82.12 1.43.06 1.58.38.43.61.97.61 1.63 0 2.08-1.15 2.75-2.92 2.95.3.26.56.76.56 1.54 0 1.11-.01 2.01-.01 2.29 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z"/>
+          </svg>
+        </a>
+      </div>
+    </header>
+
+    <main id="mainStage">
+      <!-- 主菜单 -->
+      <section id="screenMenu" class="screen screen-menu" aria-label="主菜单">
+        <div class="menu">
+          <div class="hero">
+            <p class="hero-kicker"><span class="hero-pill">离线即玩</span><span>浅色积木 · 昼夜双模式 · 四档消行音效</span></p>
+            <h1 class="hero-title">
+              <span class="hero-title__cn">叠彩</span>
+              <span class="hero-title__en">PASTEL<br>STACK</span>
+            </h1>
+            <p class="hero-lead">把浅色方块一块块叠好，填满一行就收下一声清脆的回响。白昼从容，夜幕轻盈——试着一口气消去四行。</p>
+            <div class="hero-mosaic" aria-hidden="true">
+              <div class="m-piece m-i m-i--a"><i></i><i></i><i></i><i></i></div>
+              <div class="m-piece m-t"><i></i><i></i><i></i><i></i></div>
+              <div class="m-piece m-l"><i></i><i></i><i></i><i></i></div>
+              <div class="m-piece m-o"><i></i><i></i><i></i><i></i></div>
+              <div class="m-piece m-i m-i--b"><i></i><i></i><i></i><i></i></div>
+              <span class="m-spark m-spark--a"></span>
+              <span class="m-spark m-spark--b"></span>
+            </div>
+          </div>
+
+          <div class="menu-panel">
+            <div class="panel-head">
+              <h2>选个节奏，开始叠彩</h2>
+              <span class="key-hint"><kbd>←</kbd><kbd>→</kbd> 切换</span>
+            </div>
+            <div class="diff-grid" id="diffGrid" role="radiogroup" aria-label="难度">
+              <button type="button" class="diff-card" data-difficulty="easy" role="radio" aria-checked="false">
+                <span class="diff-card__num">01</span>
+                <span class="diff-card__main">
+                  <span class="diff-card__top"><span class="diff-card__name">简单</span><span class="diff-card__latin">EASY</span></span>
+                  <span class="diff-card__desc">慢慢落下，开局有两行带孔积木；长条与方块更常出现。</span>
+                  <span class="diff-card__best">该难度最佳 <b data-best="easy">—</b></span>
+                </span>
+                <span class="diff-card__bars" aria-hidden="true">
+                  <span class="bar-row"><i>速度</i><span class="pips"><b class="on"></b><b></b><b></b></span></span>
+                  <span class="bar-row"><i>堆叠</i><span class="pips"><b class="on"></b><b class="on"></b><b></b></span></span>
+                  <span class="bar-row"><i>变化</i><span class="pips"><b class="on"></b><b></b><b></b></span></span>
+                </span>
+              </button>
+              <button type="button" class="diff-card" data-difficulty="medium" role="radio" aria-checked="false">
+                <span class="diff-card__num">02</span>
+                <span class="diff-card__main">
+                  <span class="diff-card__top"><span class="diff-card__name">中等</span><span class="diff-card__latin">MEDIUM</span></span>
+                  <span class="diff-card__desc">节奏刚好，开局已有两行带孔积木；四种形状均衡登场。</span>
+                  <span class="diff-card__best">该难度最佳 <b data-best="medium">—</b></span>
+                </span>
+                <span class="diff-card__bars" aria-hidden="true">
+                  <span class="bar-row"><i>速度</i><span class="pips"><b class="on"></b><b class="on"></b><b></b></span></span>
+                  <span class="bar-row"><i>堆叠</i><span class="pips"><b class="on"></b><b class="on"></b><b></b></span></span>
+                  <span class="bar-row"><i>变化</i><span class="pips"><b class="on"></b><b class="on"></b><b></b></span></span>
+                </span>
+              </button>
+              <button type="button" class="diff-card" data-difficulty="hard" role="radio" aria-checked="false">
+                <span class="diff-card__num">03</span>
+                <span class="diff-card__main">
+                  <span class="diff-card__top"><span class="diff-card__name">复杂</span><span class="diff-card__latin">COMPLEX</span></span>
+                  <span class="diff-card__desc">下落飞快，开局两行带孔积木压阵；T 形与 L 形更常来敲门。</span>
+                  <span class="diff-card__best">该难度最佳 <b data-best="hard">—</b></span>
+                </span>
+                <span class="diff-card__bars" aria-hidden="true">
+                  <span class="bar-row"><i>速度</i><span class="pips"><b class="on"></b><b class="on"></b><b class="on"></b></span></span>
+                  <span class="bar-row"><i>堆叠</i><span class="pips"><b class="on"></b><b class="on"></b><b></b></span></span>
+                  <span class="bar-row"><i>变化</i><span class="pips"><b class="on"></b><b class="on"></b><b class="on"></b></span></span>
+                </span>
+              </button>
+            </div>
+            <p class="diff-summary" id="diffSummary"></p>
+            <div class="menu-cta-row">
+              <button class="btn btn-primary btn-xl" id="startBtn" type="button"><span>开始游戏</span><kbd>Enter</kbd></button>
+              <button class="btn btn-ghost" id="menuHistoryBtn" type="button">历史与分享</button>
+            </div>
+            <div class="menu-stats" aria-label="本地历史概览">
+              <div><span>历史最佳</span><b id="menuBest">—</b></div>
+              <div><span>已玩局数</span><b id="menuGames">0</b></div>
+              <div><span>累计消行</span><b id="menuLines">0</b></div>
+            </div>
+          </div>
+        </div>
+        <footer class="menu-foot" aria-label="操作提示">
+          <span><kbd>←</kbd><kbd>→</kbd> 左右移动</span>
+          <span><kbd>空格</kbd> / <kbd>Enter</kbd> 旋转</span>
+          <span><kbd>↓</kbd> 加速下落</span>
+          <span><kbd>N</kbd> 昼夜</span>
+          <span><kbd>M</kbd> 静音</span>
+          <span><kbd>Esc</kbd> 随时退出</span>
+          <a class="menu-foot__link" href="https://github.com/flyfox-game/tetris.git" target="_blank" rel="noopener noreferrer">GitHub</a>
+        </footer>
+      </section>
+
+      <!-- 游戏界面 -->
+      <section id="screenGame" class="screen screen-game" aria-label="游戏" hidden>
+        <div class="game-layout">
+          <aside class="col col-left">
+            <section class="hud-card score-card" aria-label="本局得分">
+              <div class="hud-card__top"><span>本局得分</span><span class="diff-badge" id="hudDifficulty">中等</span></div>
+              <strong class="score-value" id="hudScore">0</strong>
+              <div class="score-meta">
+                <span>节奏 <b id="hudSpeed">620 ms</b></span>
+                <span>最高连消 <b id="hudCombo">—</b></span>
+              </div>
+              <div class="score-mobile-stats">
+                <span>消除 <b id="hudLinesMini">0</b> 行</span>
+                <span>用时 <b id="hudTimeMini">00:00</b></span>
+              </div>
+            </section>
+            <section class="hud-card stats-card" aria-label="本局统计">
+              <div class="stat-row"><span>消除行数</span><b id="hudLines">0</b></div>
+              <div class="stat-row"><span>连消次数</span><b id="hudEvents">0</b></div>
+              <div class="stat-row"><span>用时</span><b id="hudTime">00:00</b></div>
+            </section>
+            <section class="hud-card paytable-card" aria-label="消行得分规则">
+              <div class="hud-card__title">消行得分</div>
+              <ul class="paytable">
+                <li><i class="pay-dot" style="--c:#B8E6B0"></i><span>填满 1 行</span><b>+10</b></li>
+                <li><i class="pay-dot" style="--c:#A9C8F5"></i><span>连续填满 2 行</span><b>+30</b></li>
+                <li><i class="pay-dot" style="--c:#C5B3F0"></i><span>连续填满 3 行</span><b>+50</b></li>
+                <li><i class="pay-dot" style="--c:#FFB48A"></i><span>连续填满 4 行</span><b>+70</b></li>
+              </ul>
+            </section>
+          </aside>
+
+          <div class="board-stage">
+            <div class="board-frame" id="boardFrame">
+              <div class="board-top-tag" id="dangerBadge"><span class="board-top-tag__dot" aria-hidden="true"></span><span>顶部危险区 · 触顶即结束</span></div>
+              <canvas id="boardCanvas" role="img" aria-label="俄罗斯方块棋盘，10 列 20 行；顶部两行为危险区，方块触顶则游戏失败"></canvas>
+            </div>
+            <div class="touch-controls" aria-label="触屏操作">
+              <button type="button" class="touch-btn" data-touch="left" aria-label="向左移动">◀</button>
+              <button type="button" class="touch-btn touch-btn--drop" data-touch="down" aria-label="按住加速下落">▼</button>
+              <button type="button" class="touch-btn touch-btn--rotate" data-touch="rotate" aria-label="旋转方块">↻</button>
+              <button type="button" class="touch-btn" data-touch="right" aria-label="向右移动">▶</button>
+            </div>
+          </div>
+
+          <aside class="col col-right">
+            <section class="hud-card next-card" aria-label="下一个方块">
+              <div class="hud-card__top"><span>下一个</span><span class="next-name" id="nextName">—</span></div>
+              <div class="next-wrap"><canvas id="nextCanvas" role="img" aria-label="下一个将要出现的方块预览"></canvas></div>
+            </section>
+            <section class="hud-card keys-card" aria-label="操作提示">
+              <div class="hud-card__title">操作</div>
+              <ul class="key-list">
+                <li><span class="keys"><kbd>←</kbd><kbd>→</kbd></span><span>左右移动</span></li>
+                <li><span class="keys"><kbd>空格</kbd><kbd>Enter</kbd></span><span>变换方向</span></li>
+                <li><span class="keys"><kbd>↓</kbd></span><span>按住加速下落</span></li>
+                <li><span class="keys"><kbd>P</kbd></span><span>暂停 / 继续</span></li>
+                <li><span class="keys"><kbd>Esc</kbd></span><span>随时终止退出</span></li>
+              </ul>
+            </section>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <!-- 暂停弹层 -->
+    <div class="overlay" id="pauseOverlay" hidden>
+      <section class="overlay-card overlay-card--pause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle">
+        <p class="overlay-kicker">歇一会儿</p>
+        <h2 id="pauseTitle">暂停中</h2>
+        <p class="overlay-lead">棋盘已冻结，背景音乐放轻了。按 <kbd>P</kbd> 或 <kbd>Enter</kbd> 继续，按 <kbd>Esc</kbd> 直接退出本局。</p>
+        <div class="overlay-actions">
+          <button class="btn btn-primary" id="resumeBtn" type="button">继续游戏 <kbd>Enter</kbd></button>
+          <button class="btn btn-ghost" id="restartBtn" type="button">重新开始</button>
+          <button class="btn btn-ghost" id="pauseExitBtn" type="button">终止并退出 <kbd>Esc</kbd></button>
+        </div>
+      </section>
+    </div>
+
+    <!-- 结算弹层 -->
+    <div class="overlay" id="resultOverlay" hidden>
+      <section class="overlay-card result-card" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+        <div class="result-head">
+          <div class="result-head__text">
+            <p class="overlay-kicker" id="resultKicker">堆到顶部啦</p>
+            <h2 id="resultTitle">本局结束</h2>
+            <p class="overlay-lead" id="resultReason">积木触碰到了顶部危险区，游戏失败。</p>
+          </div>
+          <div class="result-score-box">
+            <span>最终得分</span>
+            <strong id="resultScore">0</strong>
+            <span class="new-best-tag" id="resultBestTag" hidden>新纪录</span>
+          </div>
+        </div>
+        <div class="result-stats">
+          <div><span>难度</span><b id="resultDiff">中等</b></div>
+          <div><span>消除行数</span><b id="resultLines">0</b></div>
+          <div><span>连消次数</span><b id="resultEvents">0</b></div>
+          <div><span>最高连消</span><b id="resultCombo">—</b></div>
+          <div><span>用时</span><b id="resultTime">00:00</b></div>
+        </div>
+        <div class="clear-chips" aria-label="本局消行分布">
+          <div class="clear-chip clear-chip--1"><span>单行 +10</span><b id="resultSingles">0</b></div>
+          <div class="clear-chip clear-chip--2"><span>双行 +30</span><b id="resultDoubles">0</b></div>
+          <div class="clear-chip clear-chip--3"><span>三行 +50</span><b id="resultTriples">0</b></div>
+          <div class="clear-chip clear-chip--4"><span>四行 +70</span><b id="resultTetrises">0</b></div>
+        </div>
+        <p class="result-note" id="resultNote"></p>
+        <div class="overlay-actions">
+          <button class="btn btn-primary" id="againBtn" type="button">再来一局 <kbd>Enter</kbd></button>
+          <button class="btn btn-accent" id="shareRunBtn" type="button">分享战绩</button>
+          <button class="btn btn-ghost" id="resultHistoryBtn" type="button">历史记录</button>
+          <button class="btn btn-ghost" id="resultHomeBtn" type="button">返回首页</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- 历史记录弹层 -->
+    <div class="modal" id="historyModal" hidden role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+      <div class="modal-backdrop" data-close="history"></div>
+      <div class="modal-panel modal-panel--history">
+        <header class="modal-head">
+          <div>
+            <p class="overlay-kicker">本地统计</p>
+            <h2 id="historyTitle">历史记录</h2>
+          </div>
+          <button class="icon-close" id="historyCloseBtn" type="button" aria-label="关闭历史记录" title="关闭 (Esc)">×</button>
+        </header>
+        <div class="history-stats" id="historyStats" aria-label="累计统计">
+          <div class="history-stat"><span>对局总数</span><b data-stat="games">0</b></div>
+          <div class="history-stat"><span>历史最佳</span><b data-stat="bestScore">0</b></div>
+          <div class="history-stat"><span>累计得分</span><b data-stat="score">0</b></div>
+          <div class="history-stat"><span>累计消行</span><b data-stat="lines">0</b></div>
+          <div class="history-stat"><span>连消次数</span><b data-stat="clearEvents">0</b></div>
+          <div class="history-stat"><span>最高连消</span><b data-stat="bestCombo">0</b></div>
+          <div class="history-stat"><span>累计用时</span><b data-stat="playMs">00:00</b></div>
+          <div class="history-stat"><span>平均得分</span><b data-stat="avgScore">0</b></div>
+        </div>
+        <div class="clear-chips clear-chips--history" aria-label="累计消行分布">
+          <div class="clear-chip clear-chip--1"><span>单行 +10</span><b data-clear="singles">0</b></div>
+          <div class="clear-chip clear-chip--2"><span>双行 +30</span><b data-clear="doubles">0</b></div>
+          <div class="clear-chip clear-chip--3"><span>三行 +50</span><b data-clear="triples">0</b></div>
+          <div class="clear-chip clear-chip--4"><span>四行 +70</span><b data-clear="tetrises">0</b></div>
+        </div>
+        <div class="history-list-head">
+          <h3>对局记录</h3>
+          <span id="historyCount">按时间倒序 · 最多保留最近 30 局</span>
+        </div>
+        <div class="history-list" id="historyList"></div>
+        <div class="history-empty" id="historyEmpty" hidden>
+          <strong>还没有对局记录</strong>
+          <span>完成一局游戏后，成绩会自动保存在这里；累计统计也会一并更新。</span>
+        </div>
+        <footer class="modal-actions">
+          <button class="btn btn-primary" id="historyShareBtn" type="button">分享历史记录</button>
+          <button class="btn btn-ghost" id="historyDoneBtn" type="button">关闭 <kbd>Esc</kbd></button>
+        </footer>
+      </div>
+    </div>
+
+    <!-- 分享战绩弹层 -->
+    <div class="modal" id="shareModal" hidden role="dialog" aria-modal="true" aria-labelledby="shareTitle">
+      <div class="modal-backdrop" data-close="share"></div>
+      <div class="modal-panel modal-panel--share">
+        <header class="modal-head">
+          <div>
+            <p class="overlay-kicker">把好成绩装进海报</p>
+            <h2 id="shareTitle">分享战绩</h2>
+          </div>
+          <button class="icon-close" id="shareCloseBtn" type="button" aria-label="关闭分享弹层" title="关闭 (Esc)">×</button>
+        </header>
+        <div class="share-layout">
+          <div class="share-preview">
+            <canvas id="sharePreview" width="1080" height="1440" aria-label="战绩海报预览，尺寸 1080 × 1440"></canvas>
+          </div>
+          <div class="share-side">
+            <div class="share-text-head">
+              <h3>分享文案</h3>
+              <span class="mode-tag" id="shareModeTag">本局战绩</span>
+            </div>
+            <textarea id="shareText" readonly spellcheck="false" aria-label="可复制的分享文案"></textarea>
+            <div class="share-buttons">
+              <button class="btn btn-primary" id="savePosterBtn" type="button">保存海报 PNG</button>
+              <button class="btn btn-accent" id="copyShareBtn" type="button">复制文案</button>
+              <button class="btn btn-ghost" id="nativeShareBtn" type="button" hidden>系统分享</button>
+            </div>
+            <p class="share-note">海报与统计只保存在当前浏览器，不会上传到任何服务器。分享链接指向项目 GitHub 仓库。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
