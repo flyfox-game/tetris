@@ -1261,7 +1261,8 @@ class UI {
     if (!matrix) return;
     const rows = matrix.length;
     const cols = matrix[0].length;
-    // 预览格距直接取棋盘每格的像素尺寸；画布按 4 × 4 格设置，因此预览方块与棋盘方块 1:1 等大
+    // 预览区域外宽与棋盘一致（10 × --cell），画布高度 4 × --cell；
+    // 格距直接取棋盘每格的像素尺寸，并在宽画布中央的 4 × 4 格内摆放积木，因此预览方块与棋盘方块 1:1 等大
     const boardCanvas = this.el.boardCanvas;
     const size = boardCanvas && boardCanvas.width >= COLS ? boardCanvas.width / COLS : Math.min(w, h) / 4;
     const grid = size * 4;

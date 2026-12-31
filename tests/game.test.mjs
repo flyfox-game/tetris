@@ -571,6 +571,7 @@ test('叠彩 · PASTEL STACK 端到端验收', async (t) => {
       const R = window.__STACK__; R.render();
       const bf = document.getElementById('boardFrame').getBoundingClientRect();
       const nc = document.querySelector('.next-card').getBoundingClientRect();
+      const nw = document.querySelector('.next-wrap').getBoundingClientRect();
       const cv = document.getElementById('nextCanvas');
       const bc = document.getElementById('boardCanvas');
       const ctx = cv.getContext('2d');
@@ -593,6 +594,8 @@ test('叠彩 · PASTEL STACK 端到端验收', async (t) => {
         ncLeft: nc.left, ncRight: nc.right, bfRight: bf.right, colors: colors.size, purple: purpleCount > 50,
         name: document.getElementById('nextName').textContent, cw: cv.width, ch: cv.height,
         css: { w: cv.clientWidth, h: cv.clientHeight }, boardPxW: bc.width, boardCssW: bc.clientWidth,
+        bfW: bf.width, bfH: bf.height, ncW: nc.width, wrapW: nw.width, wrapLeft: nw.left, wrapRight: nw.right,
+        canvasLeft: cv.getBoundingClientRect().left, canvasRight: cv.getBoundingClientRect().right,
         purpleBox: purpleCount > 0 ? { w: maxX - minX + 1, h: maxY - minY + 1 } : null,
       };
     })()`);
@@ -601,11 +604,15 @@ test('叠彩 · PASTEL STACK 端到端验收', async (t) => {
     assert.equal(layout.purple, true, '预览画布应绘制出下一个 L 形积木的薰衣草色');
     assert.ok(layout.name.includes('L 形') && layout.name.includes('薰衣草'), '预览文案应提示形状与颜色');
     assert.ok(layout.cw > 0 && layout.ch > 0 && layout.css.w > 0 && layout.css.h > 0);
-    // 需求：预览方块大小与棋盘一致——预览画布为 4 × 4 格，CSS 单格与棋盘单格相等；内部像素格距也相等
-    assert.ok(Math.abs(layout.css.w - layout.css.h) <= 1, '预览画布应为正方形 4 × 4 格预览区');
-    assert.ok(Math.abs(layout.css.w / 4 - layout.boardCssW / 10) <= 0.6, '预览每格 CSS 尺寸应等于棋盘每格尺寸：预览 ' + (layout.css.w / 4) + ' vs 棋盘 ' + (layout.boardCssW / 10));
-    assert.ok(Math.abs(layout.cw / 4 - layout.boardPxW / 10) <= 0.6, '预览每格内部像素应等于棋盘每格像素：预览 ' + (layout.cw / 4) + ' vs 棋盘 ' + (layout.boardPxW / 10));
-    // 预览中下一个 L 形（rot 0，占 3 列 × 2 行）的紫色实际绘制宽度 / 高度应约为 3 格 / 2 格
+    // 需求：预览区域宽度与棋盘一致——「下一个」卡片外宽 = 棋盘外框宽度，虚线预览区域外宽 = 棋盘 Canvas 宽度
+    assert.ok(Math.abs(layout.ncW - layout.bfW) <= 1, '「下一个」预览卡片宽度应等于棋盘外框宽度：' + layout.ncW + ' vs ' + layout.bfW);
+    assert.ok(Math.abs(layout.wrapW - layout.boardCssW) <= 1, '虚线预览区域宽度应等于棋盘 Canvas 宽度：' + layout.wrapW + ' vs ' + layout.boardCssW);
+    // 需求：预览方块大小与棋盘一致——预览画布高度 = 4 格，每格 CSS / 内部像素均与棋盘单格相等，积木在宽预览区中居中
+    assert.ok(layout.css.w > layout.css.h, '宽预览区域中的画布应为横向宽矩形，积木居中摆放');
+    assert.ok(Math.abs(layout.css.h / 4 - layout.boardCssW / 10) <= 0.6, '预览每格 CSS 尺寸应等于棋盘每格尺寸：预览 ' + (layout.css.h / 4) + ' vs 棋盘 ' + (layout.boardCssW / 10));
+    assert.ok(Math.abs(layout.ch / 4 - layout.boardPxW / 10) <= 0.6, '预览每格内部像素应等于棋盘每格像素：预览 ' + (layout.ch / 4) + ' vs 棋盘 ' + (layout.boardPxW / 10));
+    assert.ok(Math.abs((layout.wrapLeft + layout.wrapRight) / 2 - layout.ncLeft - layout.ncW / 2) <= 1, '预览区域应在棋盘等宽的卡片内水平居中');
+    // 预览中下一个 L 形（rot 0，占 3 列 × 2 行）的紫色实际绘制宽度 / 高度应约为 3 格 / 2 格，并在宽预览区域中居中
     const boardPxCell = layout.boardPxW / 10;
     const expectBoxW = boardPxCell * 3;
     const expectBoxH = boardPxCell * 2;
@@ -1527,15 +1534,17 @@ test('叠彩 · PASTEL STACK 端到端验收', async (t) => {
       const nc = document.querySelector('.next-card').getBoundingClientRect();
       const ncvEl = document.getElementById('nextCanvas');
       const ncv = ncvEl.getBoundingClientRect();
+      const wrap = document.querySelector('.next-wrap').getBoundingClientRect();
       const lay = document.querySelector('.game-layout').getBoundingClientRect();
-      return { cw: cr.width, ch: cr.height, frTop: fr.top, frBottom: fr.bottom, frLeft: fr.left, frRight: fr.right, nw: nc.width, ncvW: ncv.width, ncvH: ncv.height, ncvPxW: ncvEl.width, ncvPxH: ncvEl.height, layoutW: lay.width, layoutH: lay.height, vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth };
+      return { cw: cr.width, ch: cr.height, frTop: fr.top, frBottom: fr.bottom, frLeft: fr.left, frRight: fr.right, frW: fr.width, leftW: document.querySelector('.col-left').getBoundingClientRect().width, nw: nc.width, wrapW: wrap.width, ncvW: ncv.width, ncvH: ncv.height, ncvPxW: ncvEl.width, ncvPxH: ncvEl.height, layoutW: lay.width, layoutH: lay.height, vw: innerWidth, vh: innerHeight, sw: document.documentElement.scrollWidth };
     })()`);
     assert.ok(Math.abs(big.cw / tileLogic.oldBoardW - 1.3) < 0.02, '1920×1080 下棋盘宽度应为旧版 ×1.3，实测 ' + big.cw + ' vs ' + tileLogic.oldBoardW);
     assert.ok(Math.abs(big.ch / tileLogic.oldBoardH - 1.3) < 0.02, '1920×1080 下棋盘高度应为旧版 ×1.3，实测 ' + big.ch + ' vs ' + tileLogic.oldBoardH);
-    assert.ok(Math.abs(big.nw / tileLogic.oldCardW - 1.3) < 0.03, '侧栏卡片宽度应为旧版 ×1.3，实测 ' + big.nw);
-    assert.ok(Math.abs(big.ncvW - big.ncvH) <= 1, '下一个预览区应为 4 × 4 格正方形');
-    assert.ok(Math.abs(big.ncvW / 4 - big.cw / 10) <= 0.6, '1920×1080 下预览方块应与棋盘方块等大：预览 ' + (big.ncvW / 4) + ' vs 棋盘 ' + (big.cw / 10));
-    assert.ok(Math.abs(big.ncvPxW / 4 - big.ncvPxH / 4) <= 1 && Math.abs(big.ncvPxW - 188) <= 2, '1920×1080 下预览区应为 4 × 47 = 188px，实测 ' + big.ncvPxW + '×' + big.ncvPxH);
+    assert.ok(Math.abs(big.leftW / tileLogic.oldCardW - 1.3) < 0.03, '左侧信息栏宽度应为旧版 ×1.3，实测 ' + big.leftW);
+    assert.ok(Math.abs(big.nw - big.frW) <= 1, '1920×1080 下「下一个」预览卡片宽度应等于棋盘外框宽度：' + big.nw + ' vs ' + big.frW);
+    assert.ok(Math.abs(big.wrapW - big.cw) <= 1, '1920×1080 下预览区域宽度应等于棋盘 Canvas 宽度：' + big.wrapW + ' vs ' + big.cw);
+    assert.ok(Math.abs(big.ncvH / 4 - big.cw / 10) <= 0.6, '1920×1080 下预览方块应与棋盘方块等大：预览 ' + (big.ncvH / 4) + ' vs 棋盘 ' + (big.cw / 10));
+    assert.ok(Math.abs(big.ncvPxH - 188) <= 2 && big.ncvPxW > big.ncvPxH, '1920×1080 下预览画布高度应为 4 × 47 = 188px，宽度铺满棋盘等宽预览区，实测 ' + big.ncvPxW + '×' + big.ncvPxH);
     assert.ok(big.frTop >= 60 && big.frBottom <= big.vh - 8, '1920×1080 下放大的棋盘应完整处于视口内');
     assert.ok(big.frLeft >= 0 && big.frRight <= big.vw && big.sw <= big.vw + 1, '放大后的操作区不得横向溢出');
     await b.evaluate('window.__STACK__.exitGame()');
@@ -1543,11 +1552,13 @@ test('叠彩 · PASTEL STACK 端到端验收', async (t) => {
     await b.reload();
     await b.evaluate(`(() => { const R = window.__STACK__; R.startGame('medium'); R.setGravity(false); R.render(); })()`);
     await delay(120);
-    const mid = await b.evaluate(`(() => { const fr = document.getElementById('boardFrame').getBoundingClientRect(); const cv = document.getElementById('boardCanvas').getBoundingClientRect(); const nc = document.querySelector('.next-card').getBoundingClientRect(); const ncv = document.getElementById('nextCanvas').getBoundingClientRect(); return { cw: cv.width, ch: cv.height, frBottom: fr.bottom, frRight: fr.right, nw: nc.width, ncvW: ncv.width, ncvH: ncv.height, vh: innerHeight, vw: innerWidth }; })()`);
+    const mid = await b.evaluate(`(() => { const fr = document.getElementById('boardFrame').getBoundingClientRect(); const cv = document.getElementById('boardCanvas').getBoundingClientRect(); const nc = document.querySelector('.next-card').getBoundingClientRect(); const ncv = document.getElementById('nextCanvas').getBoundingClientRect(); const wrap = document.querySelector('.next-wrap').getBoundingClientRect(); return { cw: cv.width, ch: cv.height, frBottom: fr.bottom, frRight: fr.right, frW: fr.width, leftW: document.querySelector('.col-left').getBoundingClientRect().width, nw: nc.width, wrapW: wrap.width, ncvW: ncv.width, ncvH: ncv.height, vh: innerHeight, vw: innerWidth }; })()`);
     assert.ok(mid.cw > 352 && mid.ch > 704, '1440×900 下棋盘也应比旧版（352×704）更大，实测 ' + mid.cw + '×' + mid.ch);
     assert.ok(mid.frBottom <= mid.vh && mid.frRight <= mid.vw, '1440×900 下放大的棋盘仍应完整可见');
-    assert.ok(mid.nw > 300, '1440×900 下侧栏卡片宽度应达到 302px');
-    assert.ok(Math.abs(mid.ncvW - mid.ncvH) <= 1 && Math.abs(mid.ncvW / 4 - mid.cw / 10) <= 0.6, '1440×900 下预览方块应与棋盘方块等大：预览 ' + (mid.ncvW / 4) + ' vs 棋盘 ' + (mid.cw / 10));
+    assert.ok(mid.leftW > 300, '1440×900 下左侧栏卡片宽度应达到 302px');
+    assert.ok(Math.abs(mid.nw - mid.frW) <= 1, '1440×900 下「下一个」预览卡片宽度应等于棋盘外框宽度：' + mid.nw + ' vs ' + mid.frW);
+    assert.ok(Math.abs(mid.wrapW - mid.cw) <= 1, '1440×900 下预览区域宽度应等于棋盘 Canvas 宽度：' + mid.wrapW + ' vs ' + mid.cw);
+    assert.ok(Math.abs(mid.ncvH / 4 - mid.cw / 10) <= 0.6 && mid.ncvW > mid.ncvH, '1440×900 下预览方块应与棋盘方块等大且画布为宽矩形：' + (mid.ncvH / 4) + ' vs ' + (mid.cw / 10));
     await b.evaluate('window.__STACK__.exitGame()');
     await delay(80);
 
@@ -1591,19 +1602,25 @@ test('叠彩 · PASTEL STACK 端到端验收', async (t) => {
       const tcs = getComputedStyle(tc);
       const score = document.getElementById('hudScore').getBoundingClientRect();
       const next = document.querySelector('.next-card').getBoundingClientRect();
+      const wrap = document.querySelector('.next-wrap').getBoundingClientRect();
+      const cvRect = cv.getBoundingClientRect();
       const ncv = document.getElementById('nextCanvas');
       const ncvRect = ncv.getBoundingClientRect();
       const tcRect = tc.getBoundingClientRect();
+      const sg = document.getElementById('screenGame');
       const mini = document.querySelector('.score-mobile-stats');
       return {
         sw: document.documentElement.scrollWidth, iw: window.innerWidth,
         bf: { l: bf.left, r: bf.right, t: bf.top, b: bf.bottom, w: bf.width, h: bf.height },
         canvasW: cv.width, canvasH: cv.height, cssW: cv.clientWidth, cssH: cv.clientHeight,
+        cvRect: { l: cvRect.left, r: cvRect.right, w: cvRect.width },
+        wrap: { l: wrap.left, r: wrap.right, w: wrap.width },
+        sgScroll: [sg.scrollHeight, sg.clientHeight],
         touchDisplay: tcs.display, touchCount: tc.querySelectorAll('.touch-btn').length,
         touchTop: tcRect.top, touchBottom: tcRect.bottom,
         scoreVisible: score.width > 20, nextVisible: next.width > 40, miniDisplay: getComputedStyle(mini).display,
-        next: { l: next.left, r: next.right, w: next.width },
-        nextCellCssW: ncvRect.width / 4, nextCellCssH: ncvRect.height / 4,
+        next: { l: next.left, r: next.right, w: next.width, t: next.top, b: next.bottom },
+        nextCellCssH: ncvRect.height / 4, nextCssW: ncvRect.width, nextCssH: ncvRect.height,
         nextPxW: ncv.width, nextPxH: ncv.height,
         statsHidden: getComputedStyle(document.querySelector('.stats-card')).display === 'none',
         keysHidden: getComputedStyle(document.querySelector('.keys-card')).display === 'none',
@@ -1619,10 +1636,16 @@ test('叠彩 · PASTEL STACK 端到端验收', async (t) => {
     assert.equal(mobileGame.scoreVisible, true);
     assert.equal(mobileGame.nextVisible, true);
     assert.ok(mobileGame.next.l >= 0 && mobileGame.next.r <= 390, '手机顶部「下一个」卡片应完整显示在屏幕内');
-    // 手机竖屏同样要求：顶部「下一个」预览的方块与棋盘方块等大（4 × 4 格画布，单格 CSS / 像素均对齐）
-    assert.ok(Math.abs(mobileGame.nextCellCssW - mobileGame.nextCellCssH) <= 0.5, '手机预览应为 4 × 4 格正方形');
-    assert.ok(Math.abs(mobileGame.nextCellCssW - mobileGame.cssW / 10) <= 0.6, '手机预览方块应与棋盘方块等大：预览 ' + mobileGame.nextCellCssW + ' vs 棋盘 ' + (mobileGame.cssW / 10));
-    assert.ok(Math.abs(mobileGame.nextPxW / 4 - mobileGame.canvasW / 10) <= 0.6, '手机预览内部像素格距应与棋盘一致');
+    // 顶部「下一个」预览区域宽度与棋盘一致：卡片外宽 = 棋盘外框宽度，虚线预览区域宽度 = 棋盘 Canvas 宽度，并与棋盘左右对齐
+    assert.ok(Math.abs(mobileGame.next.w - mobileGame.bf.w) <= 1, '手机「下一个」卡片宽度应等于棋盘外框宽度：' + mobileGame.next.w + ' vs ' + mobileGame.bf.w);
+    assert.ok(Math.abs(mobileGame.next.l - mobileGame.bf.l) <= 1 && Math.abs(mobileGame.next.r - mobileGame.bf.r) <= 1, '手机「下一个」卡片应与棋盘左右对齐');
+    assert.ok(Math.abs(mobileGame.wrap.w - mobileGame.cssW) <= 1, '手机预览区域宽度应等于棋盘 Canvas 宽度：' + mobileGame.wrap.w + ' vs ' + mobileGame.cssW);
+    assert.ok(Math.abs(mobileGame.wrap.l - mobileGame.cvRect.l) <= 1 && Math.abs(mobileGame.wrap.r - mobileGame.cvRect.r) <= 1, '手机虚线预览区域应与棋盘 Canvas 左右对齐');
+    // 手机竖屏同样要求：预览方块与棋盘方块等大（画布高 4 格，单格 CSS / 内部像素均对齐，宽预览区中居中）
+    assert.ok(mobileGame.nextCssW > mobileGame.nextCssH, '手机预览画布应为宽矩形，积木居中摆放');
+    assert.ok(Math.abs(mobileGame.nextCellCssH - mobileGame.cssW / 10) <= 0.6, '手机预览方块应与棋盘方块等大：预览 ' + mobileGame.nextCellCssH + ' vs 棋盘 ' + (mobileGame.cssW / 10));
+    assert.ok(Math.abs(mobileGame.nextPxH / 4 - mobileGame.canvasW / 10) <= 0.6, '手机预览内部像素格距应与棋盘一致');
+    assert.ok(mobileGame.sgScroll[0] <= mobileGame.sgScroll[1] + 1, '390×844 竖屏下游戏区域不应出现纵向滚动：' + mobileGame.sgScroll);
     assert.ok(mobileGame.touchTop >= mobileGame.bf.b - 1 && mobileGame.touchBottom <= 844 + 1, '390×844 竖屏下棋盘与触屏键应完整显示在首屏内');
     assert.equal(mobileGame.miniDisplay, 'flex', '手机紧凑得分卡应显示行数与用时');
     assert.equal(mobileGame.statsHidden, true);

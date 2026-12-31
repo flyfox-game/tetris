@@ -1032,14 +1032,16 @@ kbd {
   /* 棋盘格距（操作区在旧版基础上 ×1.3，上限 36 → 47px/格；视口高度不足时自动收敛）。
      棋盘与「下一个」预览共用同一 --cell，保证预览方块与棋盘方块大小完全一致。 */
   --cell: clamp(24px, min(calc((100dvh - 112px) / 20), calc((100dvh - 196px) * 1.3 / 20), calc((100vw - 790px) / 10)), 47px);
+  --board-outer: calc(var(--cell) * 10 + 20px);
   flex: 1;
   min-height: 0;
   width: 100%;
-  /* 操作区整体放大 30%：两侧信息栏 232 → 302px，间距 32 → 42px，最大宽度 1120 → 1480px */
+  /* 操作区整体放大 30%：左侧信息栏 232 → 302px，间距 32 → 42px，最大宽度 1120 → 1480px；
+     右侧栏宽度与棋盘外框一致，「下一个」预览卡片（以及其中的预览区域）与棋盘等宽 */
   max-width: 1480px;
   margin: 0 auto;
   display: grid;
-  grid-template-columns: minmax(0, 302px) auto minmax(0, 302px);
+  grid-template-columns: minmax(0, 302px) auto minmax(0, var(--board-outer));
   justify-content: center;
   align-items: center;
   gap: clamp(18px, 2.8vw, 42px);
@@ -1275,9 +1277,24 @@ kbd {
   transform: translateX(-50%) scale(1.06);
 }
 
+.col-right .keys-card {
+  width: min(302px, 100%);
+  align-self: center;
+}
+
+.next-card {
+  /* 卡片外框宽度 = 右侧栏 = 棋盘外框宽度（--board-outer）；
+     左右内边距 8px + 2px 边框使 .next-wrap 外宽恰好等于棋盘 Canvas 宽度（10 × --cell） */
+  width: 100%;
+  padding: 19px 8px;
+}
+
+.next-card .hud-card__top {
+  padding: 0 14px;
+}
+
 .next-wrap {
-  width: max-content;
-  max-width: 100%;
+  width: 100%;
   margin: 12px auto 0;
   padding: 4px;
   border: 1.5px dashed var(--line-strong);
@@ -1287,10 +1304,10 @@ kbd {
   transition: background-color 0.3s ease, border-color 0.3s ease;
 }
 
-/* 4 × 4 格预览区，单格尺寸等于棋盘 --cell，方块像素大小与棋盘一致 */
+/* 预览区域宽度与棋盘一致（外宽 = 10 × --cell）；画布高度 4 × --cell，积木仍按棋盘单格像素绘制在中间 4 × 4 格内 */
 #nextCanvas {
   display: block;
-  width: calc(var(--cell) * 4);
+  width: 100%;
   height: calc(var(--cell) * 4);
   border-radius: 13px;
 }
@@ -2078,12 +2095,17 @@ kbd {
 
 @media (min-width: 981px) and (max-width: 1420px) {
   .game-layout {
-    grid-template-columns: minmax(0, 260px) auto minmax(0, 260px);
+    grid-template-columns: minmax(0, 260px) auto minmax(0, var(--board-outer));
     gap: 22px;
   }
 
   .hud-card {
     padding: 16px 18px;
+  }
+
+  /* 右侧「下一个」卡片保持 8px 水平内边距，使预览区域宽度始终等于棋盘 Canvas 宽度 */
+  .col-right .next-card {
+    padding: 16px 8px;
   }
 
   .score-value {
@@ -2169,40 +2191,39 @@ kbd {
     padding: 10px 14px 16px;
   }
 
-  /* 游戏界面：上方紧凑信息条 + 中间棋盘 + 下方触屏按键 */
+  /* 游戏界面：与棋盘等宽的纵向三行（得分条 / 下一个预览 / 棋盘 + 触屏按键） */
   .screen-game {
-    padding: 2px 12px 10px;
+    padding: 2px 8px 10px;
     overflow-y: auto;
   }
 
   .game-layout {
+    /* 高度同时包含棋盘 20 格与预览 4 格：预留顶部得分条、预览卡片、触屏键后自动求格距 */
+    --cell: clamp(16px, min(calc((100dvh - 274px) / 24), calc((100vw - 40px) / 10)), 36px);
     flex: 0 0 auto;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      "left right"
-      "stage stage";
+      "left"
+      "right"
+      "stage";
+    justify-items: center;
     align-items: start;
     align-content: start;
-    gap: 10px;
+    gap: 8px;
     height: auto;
     min-height: 0;
     max-width: 640px;
   }
 
-  .col-left {
-    grid-area: left;
-    flex-direction: row;
+  .col-left,
+  .col-right {
+    width: calc(var(--cell) * 10 + 16px);   /* 与棋盘外框等宽 */
     align-items: stretch;
-    gap: 8px;
   }
 
-  .col-right {
-    grid-area: right;
-    flex-direction: row;
-    align-items: stretch;
-    gap: 8px;
-  }
+  .col-left { grid-area: left; }
+  .col-right { grid-area: right; }
 
   .stats-card,
   .paytable-card,
@@ -2210,15 +2231,24 @@ kbd {
     display: none;
   }
 
+  /* 顶部紧凑得分条：宽度与棋盘一致，单行展示得分 / 难度 / 行数 / 用时 */
   .score-card {
-    flex: 1;
-    min-width: 0;
-    padding: 9px 12px 10px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "value top"
+      "value extra";
+    align-items: center;
+    column-gap: 12px;
+    width: 100%;
+    padding: 7px 12px 8px;
     border-radius: 16px;
     box-shadow: 3px 3px 0 var(--pop-2);
   }
 
   .score-card .hud-card__top {
+    grid-area: top;
+    justify-content: space-between;
     font-size: 11.5px;
   }
 
@@ -2229,25 +2259,24 @@ kbd {
   }
 
   .score-card .score-value {
-    margin: 2px 0 3px;
-    font-size: 44px;
+    grid-area: value;
+    min-width: 56px;
+    margin: 0;
+    font-size: 42px;
+    line-height: 0.9;
   }
 
   .score-card .score-meta {
-    padding-top: 5px;
-    font-size: 10.5px;
-  }
-
-  .score-card .score-meta b {
-    font-size: 14px;
+    display: none;
   }
 
   .score-mobile-stats {
+    grid-area: extra;
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-top: 5px;
+    margin-top: 1px;
     font-size: 11px;
     color: var(--muted);
   }
@@ -2260,14 +2289,11 @@ kbd {
     color: var(--ink);
   }
 
-  .game-layout {
-    /* 预留顶部两行 HUD（含 4 × 4 格「下一个」预览）与触屏键高度，棋盘仍完整可见 */
-    --cell: clamp(16px, min(calc((100dvh - 312px) / 20), calc((100vw - 24px) / 10)), 36px);
-  }
-
+  /* 顶部「下一个」预览卡片：外宽 = 棋盘外框宽度（10 × --cell + 16px）；
+     左右 6px 内边距 + 2px 边框使 .next-wrap 外宽恰好等于棋盘 Canvas 宽度（10 × --cell） */
   .next-card {
-    width: auto;
-    padding: 8px 10px 9px;
+    width: 100%;
+    padding: 7px 6px 8px;
     border-radius: 16px;
     box-shadow: 3px 3px 0 var(--pop-1);
   }
@@ -2275,6 +2301,7 @@ kbd {
   .next-card .hud-card__top {
     flex-wrap: nowrap;
     gap: 2px 6px;
+    padding: 0 4px;
     font-size: 11px;
   }
 
@@ -2283,9 +2310,16 @@ kbd {
   }
 
   .next-wrap {
-    margin-top: 6px;
+    width: 100%;
+    margin: 5px auto 0;
     padding: 2px;
     border-radius: 12px;
+  }
+
+  #nextCanvas {
+    width: 100%;
+    height: calc(var(--cell) * 4);
+    border-radius: 10px;
   }
 
   .board-stage {
@@ -2499,32 +2533,28 @@ kbd {
   }
 
   .game-layout {
+    --cell: clamp(15px, min(calc((100dvh - 256px) / 24), calc((100vw - 40px) / 10)), 34px);
     gap: 8px;
   }
 
   .score-card {
-    padding: 8px 11px 9px;
+    padding: 6px 11px 7px;
   }
 
   .score-card .score-value {
     font-size: 40px;
   }
 
-  .score-card .score-meta {
-    font-size: 10px;
-  }
-
-  .game-layout {
-    --cell: clamp(15px, min(calc((100dvh - 304px) / 20), calc((100vw - 16px) / 10)), 30px);
-  }
-
   .next-card {
-    width: auto;
-    padding: 8px 10px 9px;
+    padding: 6px 6px 7px;
   }
 
   .next-card .next-name {
     font-size: 11.5px;
+  }
+
+  .next-wrap {
+    margin-top: 4px;
   }
 
   .touch-btn {
