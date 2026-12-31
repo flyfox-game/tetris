@@ -1029,12 +1029,12 @@ kbd {
   /* 棋盘格距（操作区在旧版基础上 ×1.3，上限 36 → 47px/格；视口高度不足时自动收敛）。
      棋盘与「下一个」预览共用同一 --cell，保证预览方块与棋盘方块大小完全一致。 */
   --cell: clamp(24px, min(calc((100dvh - 112px) / 20), calc((100dvh - 196px) * 1.3 / 20), calc((100vw - 790px) / 10)), 47px);
-  --board-outer: calc(var(--cell) * 10 + 20px);
+  --board-outer: calc(var(--cell) * 10);
   flex: 1;
   min-height: 0;
   width: 100%;
   /* 操作区整体放大 30%：左侧信息栏 232 → 302px，间距 32 → 42px，最大宽度 1120 → 1480px；
-     右侧栏宽度与棋盘外框一致，「下一个」预览卡片（以及其中的预览区域）与棋盘等宽 */
+     中间列 = 棋盘外框 = 右侧栏 = 「下一个」预览卡片 = 虚线预览区域 = 10 × --cell，三者严格等宽 */
   max-width: 1480px;
   margin: 0 auto;
   display: grid;
@@ -1063,7 +1063,8 @@ kbd {
 .col-left .score-card { box-shadow: 6px 6px 0 var(--pop-2); }
 .col-left .stats-card { box-shadow: 6px 6px 0 var(--pop-3); }
 .col-left .paytable-card { box-shadow: 6px 6px 0 var(--pop-4); }
-.col-right .next-card { box-shadow: 6px 6px 0 var(--pop-1); }
+/* 「下一个」卡片：2 px 墨线描边改用不占布局宽度的 box-shadow 外环，卡片外宽才能等于棋盘宽度 */
+.col-right .next-card { box-shadow: 0 0 0 2px var(--ink), 6px 6px 0 var(--pop-1); }
 .col-right .keys-card { box-shadow: 6px 6px 0 var(--pop-3); }
 
 .hud-card__top {
@@ -1292,10 +1293,13 @@ kbd {
 }
 
 .next-card {
-  /* 卡片外框宽度 = 右侧栏 = 棋盘外框宽度（--board-outer）；
-     左右内边距 8px + 2px 边框使 .next-wrap 外宽恰好等于棋盘 Canvas 宽度（10 × --cell） */
+  /* 卡片外宽 = 右侧栏 = 棋盘外框宽度（--board-outer = 10 × --cell）；
+     描边由 box-shadow 外环绘制、左右内边距为 0，.next-wrap 铺满整张卡片并保持 10 × --cell 宽度 */
   width: 100%;
-  padding: 19px 8px;
+  padding: 19px 0 0;
+  border: 0;
+  border-radius: 26px;
+  overflow: hidden;
 }
 
 .next-card .hud-card__top {
@@ -1303,11 +1307,14 @@ kbd {
 }
 
 .next-wrap {
+  /* 预览区域铺满卡片内容宽度 = 10 × --cell = 棋盘外框 = 棋盘 Canvas；
+     顶部虚线分隔标题，底部随卡片圆角裁切，背景与画布底色自然衔接 */
   width: 100%;
-  margin: 12px auto 0;
-  padding: 4px;
-  border: 1.5px dashed var(--line-strong);
-  border-radius: 18px;
+  margin: 12px 0 0;
+  padding: 6px 4px 8px;
+  border: 0;
+  border-top: 1.5px dashed var(--line-strong);
+  border-radius: 0;
   background: var(--surface-2);
   overflow: hidden;
   transition: background-color 0.3s ease, border-color 0.3s ease;
@@ -2112,9 +2119,9 @@ kbd {
     padding: 16px 18px;
   }
 
-  /* 右侧「下一个」卡片保持 8px 水平内边距，使预览区域宽度始终等于棋盘 Canvas 宽度 */
+  /* 右侧「下一个」卡片保持零水平内边距，使卡片与预览区域宽度始终等于棋盘（10 × --cell） */
   .col-right .next-card {
-    padding: 16px 8px;
+    padding: 16px 0 0;
   }
 
   .score-value {
@@ -2227,9 +2234,11 @@ kbd {
 
   .col-left,
   .col-right {
-    width: calc(var(--cell) * 10 + 16px);   /* 与棋盘外框等宽 */
     align-items: stretch;
   }
+
+  .col-left { width: calc(var(--cell) * 10 + 16px); }   /* 顶部得分条保留 16px 侧边余量 */
+  .col-right { width: calc(var(--cell) * 10); }          /* 「下一个」卡片外宽 = 棋盘外框 = 10 × --cell */
 
   .col-left { grid-area: left; }
   .col-right { grid-area: right; }
@@ -2298,19 +2307,19 @@ kbd {
     color: var(--ink);
   }
 
-  /* 顶部「下一个」预览卡片：外宽 = 棋盘外框宽度（10 × --cell + 16px）；
-     左右 6px 内边距 + 2px 边框使 .next-wrap 外宽恰好等于棋盘 Canvas 宽度（10 × --cell） */
-  .next-card {
+  /* 顶部「下一个」预览卡片：外宽 = 棋盘外框宽度（10 × --cell）；
+     描边改用不占宽度的 box-shadow 外环、左右内边距归零，.next-wrap 铺满卡片并与棋盘等宽 */
+  .col-right .next-card {
     width: 100%;
-    padding: 7px 6px 8px;
+    padding: 7px 0 0;
     border-radius: 16px;
-    box-shadow: 3px 3px 0 var(--pop-1);
+    box-shadow: 0 0 0 2px var(--ink), 3px 3px 0 var(--pop-1);
   }
 
   .next-card .hud-card__top {
     flex-wrap: nowrap;
     gap: 2px 6px;
-    padding: 0 4px;
+    padding: 0 12px;
     font-size: 11px;
   }
 
@@ -2320,9 +2329,11 @@ kbd {
 
   .next-wrap {
     width: 100%;
-    margin: 5px auto 0;
-    padding: 2px;
-    border-radius: 12px;
+    margin: 5px 0 0;
+    padding: 2px 2px 4px;
+    border: 0;
+    border-top: 1.5px dashed var(--line-strong);
+    border-radius: 0;
   }
 
   #nextCanvas {
@@ -2553,8 +2564,8 @@ kbd {
     font-size: 40px;
   }
 
-  .next-card {
-    padding: 6px 6px 7px;
+  .col-right .next-card {
+    padding: 6px 0 0;
   }
 
   .next-card .next-name {
