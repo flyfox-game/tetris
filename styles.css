@@ -73,7 +73,6 @@ html[data-theme="day"] {
   --danger: #DC5F59;
   --danger-soft: rgba(220, 95, 89, 0.2);
   --focus: #2F52CC;
-  --frame-bg: #202A44;
   --frame-edge: #202A44;
   --glass: rgba(251, 250, 245, 0.82);
   --scrim: rgba(32, 42, 68, 0.42);
@@ -108,7 +107,6 @@ html[data-theme="night"] {
   --danger: #FF8F82;
   --danger-soft: rgba(255, 143, 130, 0.2);
   --focus: #FFE08A;
-  --frame-bg: #070C1E;
   --frame-edge: #F5F0E7;
   --glass: rgba(24, 33, 62, 0.82);
   --scrim: rgba(5, 8, 22, 0.68);
@@ -1223,13 +1221,25 @@ kbd {
 }
 
 .board-frame {
+  /* 边框改为贴齐画布内缘绘制（::after 覆盖层），不再额外占用宽度：
+     棋盘外框外宽 = 10 × --cell = 棋盘 Canvas 宽度 = 顶部 / 右侧虚线预览区域外宽 */
   position: relative;
-  padding: 8px;
-  border: 2px solid var(--frame-edge);
-  border-radius: 26px;
-  background: var(--frame-bg);
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
   box-shadow: 9px 9px 0 var(--pop-1);
-  transition: border-color 0.3s ease, background-color 0.3s ease, box-shadow 0.3s ease;
+  transition: box-shadow 0.3s ease;
+}
+
+.board-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border: 2px solid var(--frame-edge);
+  border-radius: inherit;
+  pointer-events: none;
 }
 
 .board-frame.is-danger {
@@ -2328,8 +2338,7 @@ kbd {
   }
 
   .board-frame {
-    padding: 6px;
-    border-radius: 20px;
+    border-radius: 13px;
     box-shadow: 5px 5px 0 var(--pop-1);
   }
 

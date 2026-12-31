@@ -604,9 +604,11 @@ test('叠彩 · PASTEL STACK 端到端验收', async (t) => {
     assert.equal(layout.purple, true, '预览画布应绘制出下一个 L 形积木的薰衣草色');
     assert.ok(layout.name.includes('L 形') && layout.name.includes('薰衣草'), '预览文案应提示形状与颜色');
     assert.ok(layout.cw > 0 && layout.ch > 0 && layout.css.w > 0 && layout.css.h > 0);
-    // 需求：预览区域宽度与棋盘一致——「下一个」卡片外宽 = 棋盘外框宽度，虚线预览区域外宽 = 棋盘 Canvas 宽度
-    assert.ok(Math.abs(layout.ncW - layout.bfW) <= 1, '「下一个」预览卡片宽度应等于棋盘外框宽度：' + layout.ncW + ' vs ' + layout.bfW);
+    // 需求：棋盘宽度与预览区域一致——棋盘外框外宽 = 虚线预览区域外宽 = 棋盘 Canvas 宽度；「下一个」卡片保留内边距，宽于预览区域
+    assert.ok(Math.abs(layout.bfW - layout.wrapW) <= 1, '棋盘外框宽度应等于虚线预览区域宽度：' + layout.bfW + ' vs ' + layout.wrapW);
+    assert.ok(Math.abs(layout.bfW - layout.boardCssW) <= 1, '棋盘外框宽度应等于棋盘 Canvas 宽度：' + layout.bfW + ' vs ' + layout.boardCssW);
     assert.ok(Math.abs(layout.wrapW - layout.boardCssW) <= 1, '虚线预览区域宽度应等于棋盘 Canvas 宽度：' + layout.wrapW + ' vs ' + layout.boardCssW);
+    assert.ok(layout.ncW > layout.wrapW, '「下一个」卡片应保留内边距，宽于预览区域：' + layout.ncW + ' vs ' + layout.wrapW);
     // 需求：预览方块大小与棋盘一致——预览画布高度 = 4 格，每格 CSS / 内部像素均与棋盘单格相等，积木在宽预览区中居中
     assert.ok(layout.css.w > layout.css.h, '宽预览区域中的画布应为横向宽矩形，积木居中摆放');
     assert.ok(Math.abs(layout.css.h / 4 - layout.boardCssW / 10) <= 0.6, '预览每格 CSS 尺寸应等于棋盘每格尺寸：预览 ' + (layout.css.h / 4) + ' vs 棋盘 ' + (layout.boardCssW / 10));
@@ -1541,8 +1543,10 @@ test('叠彩 · PASTEL STACK 端到端验收', async (t) => {
     assert.ok(Math.abs(big.cw / tileLogic.oldBoardW - 1.3) < 0.02, '1920×1080 下棋盘宽度应为旧版 ×1.3，实测 ' + big.cw + ' vs ' + tileLogic.oldBoardW);
     assert.ok(Math.abs(big.ch / tileLogic.oldBoardH - 1.3) < 0.02, '1920×1080 下棋盘高度应为旧版 ×1.3，实测 ' + big.ch + ' vs ' + tileLogic.oldBoardH);
     assert.ok(Math.abs(big.leftW / tileLogic.oldCardW - 1.3) < 0.03, '左侧信息栏宽度应为旧版 ×1.3，实测 ' + big.leftW);
-    assert.ok(Math.abs(big.nw - big.frW) <= 1, '1920×1080 下「下一个」预览卡片宽度应等于棋盘外框宽度：' + big.nw + ' vs ' + big.frW);
+    assert.ok(Math.abs(big.frW - big.cw) <= 1, '1920×1080 下棋盘外框宽度应等于棋盘 Canvas 宽度：' + big.frW + ' vs ' + big.cw);
+    assert.ok(Math.abs(big.wrapW - big.frW) <= 1, '1920×1080 下棋盘宽度应等于顶部预览区域宽度：' + big.wrapW + ' vs ' + big.frW);
     assert.ok(Math.abs(big.wrapW - big.cw) <= 1, '1920×1080 下预览区域宽度应等于棋盘 Canvas 宽度：' + big.wrapW + ' vs ' + big.cw);
+    assert.ok(big.nw > big.wrapW, '1920×1080 下「下一个」卡片应保留内边距，宽于预览区域：' + big.nw + ' vs ' + big.wrapW);
     assert.ok(Math.abs(big.ncvH / 4 - big.cw / 10) <= 0.6, '1920×1080 下预览方块应与棋盘方块等大：预览 ' + (big.ncvH / 4) + ' vs 棋盘 ' + (big.cw / 10));
     assert.ok(Math.abs(big.ncvPxH - 188) <= 2 && big.ncvPxW > big.ncvPxH, '1920×1080 下预览画布高度应为 4 × 47 = 188px，宽度铺满棋盘等宽预览区，实测 ' + big.ncvPxW + '×' + big.ncvPxH);
     assert.ok(big.frTop >= 60 && big.frBottom <= big.vh - 8, '1920×1080 下放大的棋盘应完整处于视口内');
@@ -1556,8 +1560,10 @@ test('叠彩 · PASTEL STACK 端到端验收', async (t) => {
     assert.ok(mid.cw > 352 && mid.ch > 704, '1440×900 下棋盘也应比旧版（352×704）更大，实测 ' + mid.cw + '×' + mid.ch);
     assert.ok(mid.frBottom <= mid.vh && mid.frRight <= mid.vw, '1440×900 下放大的棋盘仍应完整可见');
     assert.ok(mid.leftW > 300, '1440×900 下左侧栏卡片宽度应达到 302px');
-    assert.ok(Math.abs(mid.nw - mid.frW) <= 1, '1440×900 下「下一个」预览卡片宽度应等于棋盘外框宽度：' + mid.nw + ' vs ' + mid.frW);
+    assert.ok(Math.abs(mid.frW - mid.cw) <= 1, '1440×900 下棋盘外框宽度应等于棋盘 Canvas 宽度：' + mid.frW + ' vs ' + mid.cw);
+    assert.ok(Math.abs(mid.wrapW - mid.frW) <= 1, '1440×900 下棋盘宽度应等于顶部预览区域宽度：' + mid.wrapW + ' vs ' + mid.frW);
     assert.ok(Math.abs(mid.wrapW - mid.cw) <= 1, '1440×900 下预览区域宽度应等于棋盘 Canvas 宽度：' + mid.wrapW + ' vs ' + mid.cw);
+    assert.ok(mid.nw > mid.wrapW, '1440×900 下「下一个」卡片应保留内边距，宽于预览区域：' + mid.nw + ' vs ' + mid.wrapW);
     assert.ok(Math.abs(mid.ncvH / 4 - mid.cw / 10) <= 0.6 && mid.ncvW > mid.ncvH, '1440×900 下预览方块应与棋盘方块等大且画布为宽矩形：' + (mid.ncvH / 4) + ' vs ' + (mid.cw / 10));
     await b.evaluate('window.__STACK__.exitGame()');
     await delay(80);
@@ -1636,9 +1642,11 @@ test('叠彩 · PASTEL STACK 端到端验收', async (t) => {
     assert.equal(mobileGame.scoreVisible, true);
     assert.equal(mobileGame.nextVisible, true);
     assert.ok(mobileGame.next.l >= 0 && mobileGame.next.r <= 390, '手机顶部「下一个」卡片应完整显示在屏幕内');
-    // 顶部「下一个」预览区域宽度与棋盘一致：卡片外宽 = 棋盘外框宽度，虚线预览区域宽度 = 棋盘 Canvas 宽度，并与棋盘左右对齐
-    assert.ok(Math.abs(mobileGame.next.w - mobileGame.bf.w) <= 1, '手机「下一个」卡片宽度应等于棋盘外框宽度：' + mobileGame.next.w + ' vs ' + mobileGame.bf.w);
-    assert.ok(Math.abs(mobileGame.next.l - mobileGame.bf.l) <= 1 && Math.abs(mobileGame.next.r - mobileGame.bf.r) <= 1, '手机「下一个」卡片应与棋盘左右对齐');
+    // 顶部「下一个」预览区域宽度与棋盘一致：棋盘外框外宽 = 虚线预览区域外宽 = 棋盘 Canvas 宽度，并与棋盘左右对齐；「下一个」卡片保留内边距居中罩在其外
+    assert.ok(Math.abs(mobileGame.bf.w - mobileGame.wrap.w) <= 1, '手机棋盘宽度应等于顶部预览区域宽度：' + mobileGame.bf.w + ' vs ' + mobileGame.wrap.w);
+    assert.ok(Math.abs(mobileGame.bf.w - mobileGame.cssW) <= 1, '手机棋盘外框宽度应等于棋盘 Canvas 宽度：' + mobileGame.bf.w + ' vs ' + mobileGame.cssW);
+    assert.ok(mobileGame.next.w > mobileGame.wrap.w, '手机「下一个」卡片应保留内边距，宽于预览区域：' + mobileGame.next.w + ' vs ' + mobileGame.wrap.w);
+    assert.ok(Math.abs((mobileGame.next.l + mobileGame.next.r) / 2 - (mobileGame.bf.l + mobileGame.bf.r) / 2) <= 1, '手机「下一个」卡片应与棋盘水平居中对齐');
     assert.ok(Math.abs(mobileGame.wrap.w - mobileGame.cssW) <= 1, '手机预览区域宽度应等于棋盘 Canvas 宽度：' + mobileGame.wrap.w + ' vs ' + mobileGame.cssW);
     assert.ok(Math.abs(mobileGame.wrap.l - mobileGame.cvRect.l) <= 1 && Math.abs(mobileGame.wrap.r - mobileGame.cvRect.r) <= 1, '手机虚线预览区域应与棋盘 Canvas 左右对齐');
     // 手机竖屏同样要求：预览方块与棋盘方块等大（画布高 4 格，单格 CSS / 内部像素均对齐，宽预览区中居中）
@@ -1694,6 +1702,30 @@ test('叠彩 · PASTEL STACK 端到端验收', async (t) => {
     assert.ok(mobileShare.sw <= mobileShare.iw + 1);
     await b.press('Escape', 100);
     await b.press('Escape', 100);
+
+    // 其他视口：棋盘外框宽度 = 顶部 / 右侧预览区域宽度 = 棋盘 Canvas 宽度，「下一个」卡片保留内边距居中罩在其外
+    for (const [w, h, mob] of [[1366, 768, false], [1024, 768, false], [980, 800, false], [820, 1180, true], [360, 640, true]]) {
+      await b.setViewport(w, h, mob);
+      await b.reload();
+      await b.evaluate(`(() => { const R = window.__STACK__; R.startGame('medium'); R.setGravity(false); R.render(); return true; })()`);
+      await delay(120);
+      const geo = await b.evaluate(`(() => {
+        const bf = document.getElementById('boardFrame').getBoundingClientRect();
+        const cv = document.getElementById('boardCanvas').getBoundingClientRect();
+        const nc = document.querySelector('.next-card').getBoundingClientRect();
+        const nw = document.querySelector('.next-wrap').getBoundingClientRect();
+        return { frW: bf.width, cvW: cv.width, cvL: cv.left, cvR: cv.right, wrapW: nw.width, wrapL: nw.left, wrapR: nw.right, cardW: nc.width, cardC: nc.left + nc.width / 2, frC: bf.left + bf.width / 2, sw: document.documentElement.scrollWidth, iw: innerWidth };
+      })()`);
+      assert.ok(Math.abs(geo.wrapW - geo.frW) <= 1, w + '×' + h + ' 下棋盘宽度应等于预览区域宽度：' + geo.frW + ' vs ' + geo.wrapW);
+      assert.ok(Math.abs(geo.frW - geo.cvW) <= 1, w + '×' + h + ' 下棋盘外框宽度应等于棋盘 Canvas 宽度：' + geo.frW + ' vs ' + geo.cvW);
+      assert.ok(geo.cardW > geo.wrapW, w + '×' + h + ' 下「下一个」卡片应宽于预览区域');
+      if (w <= 980) {
+        assert.ok(Math.abs(geo.cardC - geo.frC) <= 1, w + '×' + h + ' 下「下一个」卡片应与棋盘水平居中对齐');
+        assert.ok(Math.abs(geo.wrapW - geo.cvW) <= 1, w + '×' + h + ' 手机 / 窄屏预览区域宽度应等于棋盘 Canvas 宽度');
+        assert.ok(Math.abs(geo.wrapL - geo.cvL) <= 1 && Math.abs(geo.wrapR - geo.cvR) <= 1, w + '×' + h + ' 预览区域应与棋盘 Canvas 左右对齐');
+      }
+      assert.ok(geo.sw <= geo.iw + 1, w + '×' + h + ' 不应横向溢出：' + geo.sw + ' vs ' + geo.iw);
+    }
 
     // 恢复桌面视口
     await b.setViewport(1440, 900, false);
