@@ -62,6 +62,8 @@ const SHAPES = {
 const LINE_POINTS = [0, 10, 30, 50, 70];
 const CLEAR_LABELS = ['', '单行', '双行', '三行', '四行'];
 const CLEAR_COLORS = ['', '#B8E6B0', '#A9C8F5', '#C5B3F0', '#FFB48A'];
+/* 消行烟花主色：饱和度高于积木浅色，在白天与黑夜的棋盘底上都清晰可见 */
+const FIREWORK_COLORS = ['#FF6FA5', '#FFB03A', '#FFD93D', '#4FD6A3', '#49BDF5', '#A98BFF', '#FF8A65'];
 
 /* ───────────────────────── 浅色系随机配色 ───────────────────────── */
 

@@ -23,6 +23,7 @@ class Game {
     this.autoGravity = true;      // 仅测试接口可关闭
     this.particles = [];
     this.popups = [];
+    this.fireworks = [];          // 消行烟花：{ x, y, color, accent, t, delay, duration, radius, sparks[] }
     this.lastSummary = null;
     this.overReason = null;
     this.rng = Math.random;
@@ -52,6 +53,7 @@ class Game {
     this.autoGravity = true;
     this.particles = [];
     this.popups = [];
+    this.fireworks = [];
     this.lastSummary = null;
     this.overReason = null;
 
@@ -77,6 +79,7 @@ class Game {
     this.dropAcc = 0;
     this.particles = [];
     this.popups = [];
+    this.fireworks = [];
     this.board = createEmptyBoard();
     this.elapsedMs = 0;
     this.score = 0;
@@ -255,6 +258,7 @@ class Game {
     this.state = 'gameover';
     this.overReason = reason || 'top';
     this.clearing = null;
+    this.fireworks = [];
     this.softDrop = false;
     this.dropAcc = 0;
 
@@ -327,6 +331,50 @@ class Game {
       big: bucket === 4,
     });
     if (this.popups.length > 4) this.popups.splice(0, this.popups.length - 4);
+
+    this._emitFireworks(rowSet, bucket, colors);
+  }
+
+  /* 消行烟花：每个被消除的行上错落升起 2–3 发烟花（四行连消每行 3 发），升空后绽放为放射火花，
+     单发总时长（延迟 + 绽放）不超过约 0.85 s，绽放后快速淡出并被移除 */
+  _emitFireworks(rowSet, bucket, colors) {
+    const unique = Array.from(new Set(colors));
+    const perRow = bucket >= 4 ? 3 : 2;
+    let idx = 0;
+    rowSet.forEach((r, rowIdx) => {
+      for (let j = 0; j < perRow; j++) {
+        const main = FIREWORK_COLORS[(idx * 3 + Math.floor(Math.random() * 2)) % FIREWORK_COLORS.length];
+        const accent = unique.length ? unique[(idx + j) % unique.length] : PASTEL_COLORS[(idx + j) % PASTEL_COLORS.length];
+        const sparkCount = 15 + Math.floor(Math.random() * 5);
+        const rotation = Math.random() * Math.PI * 2;
+        const sparks = [];
+        for (let s = 0; s < sparkCount; s++) {
+          sparks.push({
+            a: rotation + (s / sparkCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.38,
+            s: 0.62 + Math.random() * 0.52,
+            size: 0.085 + Math.random() * 0.075,
+            color: s % 4 === 0 ? accent : main,
+            white: s % 5 === 0,
+            trail: 0.6 + Math.random() * 0.5,
+          });
+        }
+        this.fireworks.push({
+          x: clamp((COLS * (j + 0.5)) / perRow + (Math.random() - 0.5) * 2.2, 0.8, COLS - 0.8),
+          y: r + 0.5,
+          color: main,
+          accent,
+          t: 0,
+          delay: 0.02 + j * 0.055 + rowIdx * 0.04 + Math.random() * 0.03,
+          duration: 0.46 + Math.random() * 0.14 + (bucket >= 3 ? 0.04 : 0),
+          radius: 1.75 + Math.random() * 0.85 + (bucket - 1) * 0.14,
+          sparks,
+        });
+        idx++;
+      }
+    });
+    if (this.fireworks.length > 18) {
+      this.fireworks.splice(0, this.fireworks.length - 18);
+    }
   }
 
   _updateFx(dt) {
@@ -340,6 +388,8 @@ class Game {
     this.particles = this.particles.filter((p) => p.life < p.maxLife);
     for (const pop of this.popups) pop.t += dt;
     this.popups = this.popups.filter((pop) => pop.t < pop.duration);
+    for (const f of this.fireworks) f.t += dt;
+    this.fireworks = this.fireworks.filter((f) => f.t < f.delay + f.duration);
   }
 
   /* ───────────────────────── 供界面读取的派生状态 ───────────────────────── */

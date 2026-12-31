@@ -1,7 +1,7 @@
 # 叠彩 · PASTEL STACK — 架构设计文档
 
 > 文档版本：1.0  
-> 对应代码：`index.html`（375 行）、`styles.css`（2750 行，构建产物）、`game.js`（3639 行，构建产物）；开发源码位于 `src/`（6 个脚本模块合计 3,618 行，外加 2,749 行样式源码，共约 6,367 行）；`tests/game.test.mjs`（1,759 行）、`tools/build.mjs`（54 行）、`tools/screenshot.mjs`（206 行）  
+> 对应代码：`index.html`（375 行）、`styles.css`（2752 行，构建产物）、`game.js`（3775 行，构建产物）；开发源码位于 `src/`（6 个脚本模块合计 3,754 行，外加 2,751 行样式源码，共约 6,505 行）；`tests/game.test.mjs`（1,823 行）、`tools/build.mjs`（54 行）、`tools/screenshot.mjs`（206 行）  
 > 语言：简体中文 | [English](./ARCHITECTURE.md)
 
 ---
@@ -16,7 +16,7 @@
 - **白昼与黑夜两套完整外观**：页面、菜单、HUD、棋盘 Canvas、弹层与分享海报同步切换；配乐在 104 BPM / 84 BPM 两套编曲之间切换情绪，偏好写入本地。
 - **全程可听的程序化音频**：无任何音频文件，背景音乐贯穿菜单、游戏、暂停（压低）与结算；首次交互解锁；四档消行提示音具有独立旋律、音色与时长；提供静音与真实输出电平观测。
 - **本地统计与分享闭环**：历史累计统计（不受记录上限影响）+ 最近 30 局记录；本局与历史均可生成 1080 × 1440 海报，保存 PNG、复制文案（含两级回退）与系统分享（含文件分享与回退）。
-- **最终尺寸形态**：操作区（棋盘、左侧信息栏与布局最大宽度）在旧版基础上放大 30%；积木恢复原始满格大小并取消格内留白（`TILE_RATIO = 1`、`TILE_GAP = 0`），相邻积木无间隙；棋盘外框外宽 = 「下一个」预览卡片外宽 = 虚线预览区域外宽 = 棋盘 Canvas 宽度（`10 × --cell`），三者严格等宽对齐，预览方块仍与棋盘 1:1 等大；10 × 20 棋盘与全部规则保持不变。
+- **最终尺寸形态**：操作区（棋盘、左侧信息栏与布局最大宽度）在旧版基础上放大 30%；积木恢复原始满格大小并取消格内留白（`TILE_RATIO = 1`、`TILE_GAP = 0`），相邻积木无间隙；棋盘外框外宽 = 「下一个」预览卡片外宽 = 虚线预览区域外宽 = 棋盘 Canvas 宽度（`10 × --cell`），桌面「操作」键位卡与「下一个」卡片同宽对齐，手机端顶部得分条、底部触屏按键区域也与棋盘等宽对齐；**页面所有圆角边框统一为 5px**；每次消行绽放会快速消失的烟花效果。10 × 20 棋盘与全部规则保持不变。
 - **零依赖、离线、可验证**：沿用同级 `shooting` 的“原生脚本 + `src/` 编号源码合并 + 字体内嵌 + Node 内置测试驱动本机浏览器”做法；页面仅请求同目录 `styles.css` 与 `game.js`；`window.__STACK__` 暴露调试接口；12 个测试组全部通过。
 
 ### 1.2 关键约束与设计取舍
@@ -32,7 +32,7 @@
 | 顶部危险区判负 | 棋盘顶部第 0–1 行为危险区，新方块出生在第 2–3 行。锁定后任意一格落入第 0–1 行，或新方块出生位置与已固定积木重叠即判负；兼顾“到达顶部即失败”的直觉与出生瞬间可玩性 |
 | 消行音效必须区分多行 | `LINE_CLEAR_RECIPES` 为 1–4 行分别定义 2 / 3 / 5 / 7 个音符、独立时值、低音层与噪声层；每次调用写入 `sfxLog`，测试同时校验真实消行与直接调用 |
 | `Esc` 随时终止退出且与弹层层级不冲突 | 进行中 / 暂停中 `Esc` 立即终止并回主菜单，不写历史；结算界面 `Esc` 回首页；分享 / 历史弹层打开时 `Esc` 先关闭最上层弹层；弹层打开后背景 `inert`，键盘状态处理在弹层分支提前返回 |
-| 操作区放大 30%，积木恢复原始大小且无间隙；棋盘、预览卡片与预览区域三者等宽 | 棋盘格距上限 36 → 47 px，左侧信息栏 232 → 302 px，间距 32 → 42 px，布局最大宽度 1120 → 1480 px；积木从试调的 34.2% 小方块改为 `TILE_RATIO = 1` 的整格铺满，靠内描边与斜角区分格位而不留背景缝。棋盘边框改为 `.board-frame::after` 覆盖层贴齐画布内缘绘制（`padding: 0; border: 0`），不再占宽，因此棋盘外框外宽 = 棋盘 Canvas 宽度 = `10 × --cell`。「下一个」卡片同样改为 `padding: 19px 0 0; border: 0`，2 px 墨线描边改由不占布局宽度的 `box-shadow: 0 0 0 2px var(--ink), 6px 6px 0 var(--pop-1)` 外环绘制，卡片外宽 = `10 × --cell`；`.next-wrap` 宽 `100%` 铺满卡片（顶部虚线分隔、底部随卡片圆角裁切），外宽同为 `10 × --cell`，与棋盘外框、棋盘 Canvas 等宽。预览 Canvas 宽 `100%`、高 `4 × --cell`，并在中央 4 × 4 格内按棋盘单格像素绘制，预览方块与棋盘 1:1 等大。桌面右栏宽 `--board-outer = 10 × --cell`；手机端改为纵向三行居中堆叠（紧凑得分条 / 「下一个」卡 / 棋盘），`.col-left, .col-right { width: calc(var(--cell) * 10) }`，得分条、卡片、预览区与棋盘左右对齐；得分条内字号 / 间距随 `--cell` 用 `clamp()` 缩放。视口高度不足时以“可完整显示的最大值”收敛，移动端按屏幕自适应 |
+| 操作区放大 30%，积木恢复原始大小且无间隙；棋盘、预览卡片与预览区域三者等宽 | 棋盘格距上限 36 → 47 px，左侧信息栏 232 → 302 px，间距 32 → 42 px，布局最大宽度 1120 → 1480 px；积木从试调的 34.2% 小方块改为 `TILE_RATIO = 1` 的整格铺满，靠内描边与斜角区分格位而不留背景缝。棋盘边框改为 `.board-frame::after` 覆盖层贴齐画布内缘绘制（`padding: 0; border: 0`），不再占宽，因此棋盘外框外宽 = 棋盘 Canvas 宽度 = `10 × --cell`。「下一个」卡片同样改为 `padding: 19px 0 0; border: 0`，2 px 墨线描边改由不占布局宽度的 `box-shadow: 0 0 0 2px var(--ink), 6px 6px 0 var(--pop-1)` 外环绘制，卡片外宽 = `10 × --cell`；`.next-wrap` 宽 `100%` 铺满卡片（顶部虚线分隔、底部随卡片圆角裁切），外宽同为 `10 × --cell`，与棋盘外框、棋盘 Canvas 等宽。预览 Canvas 宽 `100%`、高 `4 × --cell`，并在中央 4 × 4 格内按棋盘单格像素绘制，预览方块与棋盘 1:1 等大。桌面右栏宽 `--board-outer = 10 × --cell`；手机端改为纵向三行居中堆叠（紧凑得分条 / 「下一个」卡 / 棋盘），`.col-left, .col-right { width: calc(var(--cell) * 10) }`，得分条、卡片、预览区与棋盘左右对齐；得分条内字号 / 间距随 `--cell` 用 `clamp()` 缩放。视口高度不足时以“可完整显示的最大值”收敛，移动端按屏幕自适应。桌面「操作」键位卡与「下一个」卡片等宽对齐，手机触屏操作区横跨棋盘宽度；页面所有圆角边框统一为 5px；消行时在被消除行上绽放快速消失的烟花 |
 | 可测试、可复现 | 所有逻辑、音频记录、界面状态通过 `window.__STACK__` 暴露；测试用固定种子验证随机分布，用 `setBoard / setCurrent / lockNow / finishClear / forceGameOver / advance` 构造确定性场景，并用真实键盘事件验证主流程 |
 
 ### 1.3 需求追踪矩阵
@@ -61,6 +61,9 @@
 | 追加：棋盘宽度与顶部「下一个」预览区域一致（预览区 = 棋盘） | `.board-frame { padding: 0; border: 0; border-radius: 16px }` 与 `.board-frame::after { inset: 0; border: 2px solid var(--frame-edge); border-radius: inherit }` 覆盖层边框、`.game-layout --board-outer: calc(var(--cell) * 10)` 右列、`.next-wrap { width: 100% }` 等 | 第 4 组与第 11 组：桌面 1440 × 900 下棋盘外框 = 预览区域 = 棋盘 Canvas 394 px；1920 × 1080 下 470 px；手机 390 × 844 下 245 px 且左右对齐；1366 × 768（328 px）、1024 × 768（240 px）、980 × 800（219.2 px）、820 × 1180（360 px）、360 × 640（160 px）同样满足外框 = 预览区 = Canvas 且无横向溢出 |
 | 追加：「下一个」预览卡片宽度与棋盘一致（卡片 = 预览区 = 棋盘） | `.game-layout --board-outer: calc(var(--cell) * 10)`、`.col-right .next-card { box-shadow: 0 0 0 2px var(--ink), 6px 6px 0 var(--pop-1) }`、`.next-card { padding: 19px 0 0; border: 0; border-radius: 26px; overflow: hidden }`、`.next-wrap { width: 100%; margin: 12px 0 0; padding: 6px 4px 8px; border: 0; border-top: 1.5px dashed var(--line-strong); border-radius: 0 }`、窄桌面 `.col-right .next-card { padding: 16px 0 0 }`、手机端 `.col-right { width: calc(var(--cell) * 10) }` 与 `.col-right .next-card { padding: 7px 0 0; box-shadow: 0 0 0 2px var(--ink), 3px 3px 0 var(--pop-1) }`、`.next-wrap { margin: 5px 0 0; padding: 2px 2px 4px }` | 第 4 组与第 11 组：桌面 1440 × 900 下「下一个」卡片 = 预览区域 = 棋盘外框 = 棋盘 Canvas 394 px（预览画布 386 × 157.6）；1920 × 1080 下同为 470 px（画布 462 × 188）；1366 × 768 下 328 px（画布 320 × 131.2）；1024 × 768 下 240 px（画布 232 × 96）；手机 390 × 844 下卡片 = 预览区域 = 棋盘 = 245 px 且与棋盘左右对齐（画布 241 × 98）；360 × 640 下 160 px；所有视口均校验卡片 = 预览区 = 棋盘且无横向溢出 |
 | 追加：手机端顶部得分条宽度与棋盘一致（得分条 = 棋盘） | `.col-left, .col-right { width: calc(var(--cell) * 10); align-items: stretch }`；移动端 `.score-card` 的 `column-gap` / `padding`、`.hud-card__top` 字号与间距、`.diff-badge` 高度 / 内边距 / 字号、`.score-value` 的 `min-width` / 字号、`.score-mobile-stats` 与 `b` 的字号 / 间距 / 外边距全部改为基于 `--cell` 的 `clamp()`；≤ 640 px 的 `.score-card` 内边距与分数 `clamp(24px, calc(var(--cell) * 1.63), 40px)` 同样随格距缩放 | 第 11 组：390 × 844 下顶部得分条外宽 = 「下一个」卡片 = 棋盘外框 = 245 px，与棋盘左右对齐，得分条内文字与徽标全部落在卡片边框内；360 × 640（160 px）、980 × 800（219.2 px）、820 × 1180（360 px）循环同样校验得分条 = 棋盘宽度 = 「下一个」卡片宽度、与棋盘左右对齐且无文字溢出 |
+| 追加：「下一个」区域与操作按钮区域宽度对齐 | `.col-right .keys-card { width: 100%; align-self: stretch }`（桌面「操作」键位卡与「下一个」卡片同宽同列对齐）；`.touch-controls { width: 100%; justify-content: space-between; gap: 0 }` + `.touch-btn` 宽 `clamp(32px, --cell × 2.04, 52px)`、高 `clamp(34px, --cell × 1.96, 48px)` + ≤ 640 px 宽上限 50 px、高上限 44 px | 第 11 组：1920 × 1080 / 1440 × 900 下键位卡外宽与左右边缘 = 「下一个」卡片（470 / 394 px）；1366 × 768、1024 × 768 循环同样校验；手机 390 × 844 触屏操作区宽 = 棋盘 = 245 px、首尾按钮外缘与棋盘左右对齐（按钮 50 × 44 px × 4）；360 × 640、980 × 800、820 × 1180 循环同样校验操作区 = 棋盘宽度且对齐 |
+| 追加：页面所有圆角边框统一为 5px | `src/styles.css` 全部 63 处 `border-radius` 声明：60 处写为 `5px`（卡片、菜单面板、按钮、主题切换、徽标、键帽、`kbd`、棋盘外框 / 画布、预览卡片 / 画布、触屏键、弹层、统计格、历史行、分享文案框、提示条、背景装饰块等均含在内），`.diff-summary` 为 `0 5px 5px 0`，`.board-frame::after` 为 `inherit`，`.next-wrap` 为 `0`（底部由卡片 `overflow: hidden` 按 5px 裁切） | 第 1 组：遍历 `body *` 全部元素（含隐藏界面与弹层）的计算四角圆角，断言只允许 `0px` 或 `5px`（违例列表为空）；并抽样断言 `.menu-panel / .diff-card / .btn / .theme-switch / .github-link / .hud-card / .next-card / .key-list kbd / .touch-btn / .board-frame / #boardCanvas / #nextCanvas / .board-top-tag / .diff-badge / .overlay-card / .modal-panel / #shareText` 均为 `5px`，`.diff-summary` 左上为 `0px`；第 11 组手机游戏界面再次全量扫描 |
+| 追加：消行烟花效果 | `FIREWORK_COLORS`、`Game.fireworks`、`_emitFireworks`、`_updateFx` 推进与过期过滤、`_renderBoard` 烟花绘制、`clearFx()` 清除 | 第 5 组：单 / 双 / 三 / 四行消行后分别生成 ≥ 2 / 4 / 6 / 12 发烟花且全部位于被消除的行上（覆盖每个被消除行），每发 12 颗以上火花、`delay + duration ≤ 0.9 s`；`advance(420)` 收束后再 `advance(600)` 断言 `fireworks.length === 0`（快速消失）；`assets/screenshots/fireworks-quad.png`（四行连消绽放瞬间）与临时 CDP 截图确认白天 / 黑夜 / 手机上的升空拖尾、放射火花与光环观感 |
 
 ---
 
@@ -112,14 +115,14 @@ UI.tick(dt)
   │    time += dt（动画时钟，暂停 / 结算也推进）
   │    state !== 'playing' → 直接返回
   │    elapsedMs += dt × 1000
-  │    _updateFx(dt)：粒子（重力 / 旋转 / 寿命）与得分浮字
+  │    _updateFx(dt)：粒子（重力 / 旋转 / 寿命）、得分浮字与消行烟花（快速淡出）
   │    clearing 存在 → clearing.t -= dt；≤ 0 时 _finishClear() 并返回
   │    autoGravity 为真且有 current / next：
   │      interval = getFallInterval(difficulty, stats.lines, softDrop) / 1000
   │      dropAcc += dt；while dropAcc ≥ interval（最多 18 步）：
   │        可下落 → current.y++；否则 _lockCurrent() 并跳出
   └─ 若分享弹层未打开：renderCanvases()
-       ├─ _renderBoard(mixCanvasTheme(themeMix))：危险区 / 网格 / 幽灵 / 固定块 / 当前块 / 消行闪光 / 粒子 / 浮字
+       ├─ _renderBoard(mixCanvasTheme(themeMix))：危险区 / 网格 / 幽灵 / 固定块 / 当前块 / 消行闪光 / 粒子 / 烟花 / 浮字
        └─ _renderNext(mixCanvasTheme(themeMix))：点阵底 + 下一个方块（满格无间隙积木）
      syncHud()：得分 / 难度 / 节奏 / 最高连消 / 行数 / 连消次数 / 用时 / 下一个名称 / 危险告警
 ```
@@ -131,13 +134,13 @@ UI.tick(dt)
 
 | 顺序 | 源文件 | 行数 | 同一 IIFE 作用域内对外暴露 | 职责与依赖 |
 | --- | --- | --- | --- | --- |
-| 00 | `src/00-config.js` | 714 | 常量、`SHAPES`、`PASTEL_COLORS`、`DIFFICULTIES`、`LINE_POINTS`、`CANVAS_THEMES`、纯函数、历史模型、存储函数 | 无 DOM / Canvas / Web Audio 依赖。全项目数值与公式的唯一事实来源；`colorLuminance / mixHex / hexA / formatDuration / formatDate / loadPrefs / savePrefs / loadHistory / saveHistory / recordRun / saveRunToStorage` 均在此定义 |
+| 00 | `src/00-config.js` | 716 | 常量、`SHAPES`、`PASTEL_COLORS`、`DIFFICULTIES`、`LINE_POINTS`、`CANVAS_THEMES`、纯函数、历史模型、存储函数 | 无 DOM / Canvas / Web Audio 依赖。全项目数值与公式的唯一事实来源；`colorLuminance / mixHex / hexA / formatDuration / formatDate / loadPrefs / savePrefs / loadHistory / saveHistory / recordRun / saveRunToStorage` 均在此定义 |
 | 10 | `src/10-audio.js` | 614 | `MUSIC_SONGS`、`LINE_CLEAR_RECIPES`、`AudioEngine` | 仅依赖浏览器 Web Audio API。合成原语、音序器、回声网络、配乐编曲、全部音效与 `sfxLog` |
-| 20 | `src/20-game.js` | 365 | `Game` | 依赖 `00-config` 的纯规则与 `10-audio` 接口。状态机、下落、输入动作、锁定 / 消行 / 判负、历史写入、特效状态 |
+| 20 | `src/20-game.js` | 415 | `Game` | 依赖 `00-config` 的纯规则与 `10-audio` 接口。状态机、下落、输入动作、锁定 / 消行 / 判负、历史写入、特效状态 |
 | 30 | `src/30-share.js` | 393 | `SHARE_CARD`、`SHARE_PALETTES`、`buildShareText`、`renderSharePoster`、`posterTile` 等 | 依赖 `00-config` 的难度、计分、时间格式与 `GITHUB_URL`。负责本局 / 历史分享文案与 1080 × 1440 海报布局 |
-| 40 | `src/40-ui.js` | 1,295 | `TILE_RATIO`、`TILE_GAP`、`getTileBox`、`drawPastelTile`、`UI` | 依赖 DOM、Canvas 2D、`Game` / `AudioEngine` 接口与 `30-share`。输入、焦点、主题、Canvas 渲染、弹层、历史与分享交互 |
+| 40 | `src/40-ui.js` | 1,379 | `TILE_RATIO`、`TILE_GAP`、`getTileBox`、`drawPastelTile`、`UI` | 依赖 DOM、Canvas 2D、`Game` / `AudioEngine` 接口与 `30-share`。输入、焦点、主题、Canvas 渲染、弹层、历史与分享交互 |
 | 50 | `src/50-main.js` | 237 | 启动 IIFE、`window.__STACK__` | 组装对象、启动 RAF 主循环、注册调试 / 验收辅助函数 |
-| 样式 | `src/styles.css` | 2,749 | — | 设计令牌、双主题变量、布局、组件、弹层、响应式、动效、字体声明与占位符 |
+| 样式 | `src/styles.css` | 2,751 | — | 设计令牌、双主题变量、布局、组件、弹层、响应式、动效、字体声明与占位符 |
 
 ### 2.4 源码合并与交付产物
 
@@ -178,6 +181,7 @@ src/50-main.js   ─┘
 | 难度 | `DIFFICULTY_ORDER` | `['easy', 'medium', 'hard']` | 菜单与统计顺序 |
 | 计分 | `LINE_POINTS` | `[0, 10, 30, 50, 70]` | 同时消除 1–4 行得分 |
 | 标签 | `CLEAR_LABELS` / `CLEAR_COLORS` | `['', '单行', '双行', '三行', '四行']` / 透明 + 绿 / 蓝 / 紫 / 橙 | 浮字、结算、海报与历史色块 |
+| 烟花 | `FIREWORK_COLORS` | `['#FF6FA5', '#FFB03A', '#FFD93D', '#4FD6A3', '#49BDF5', '#A98BFF', '#FF8A65']` | 消行烟花主色（高饱和，白天 / 黑夜棋盘均醒目）；辅色取自被消除积木的浅色 |
 | 资源 | `GITHUB_URL` / `SITE_URL` | `https://github.com/flyfox-game/tetris.git` | 页面链接、分享文案、海报页脚 |
 | 存储 | `PREFS_KEY` / `HISTORY_KEY` | `pastel-stack-prefs-v1` / `pastel-stack-history-v1` | `localStorage` 键名 |
 
@@ -314,7 +318,7 @@ recordRun(history, run, rng?)
 
 ### 4.2 流程入口
 
-- **`start(difficultyId)`**：规范难度 → `board = createGarbageBoard(id, rng)` → 清零 `score / stats / elapsedMs / dropAcc / clearing / autoGravity / particles / popups / lastSummary / overReason` → 生成 `current` 与 `next`（`next` 避开 `current.color`）→ `state = 'playing'` → `audio.setScene('playing')` → `audio.playStart()`。
+- **`start(difficultyId)`**：规范难度 → `board = createGarbageBoard(id, rng)` → 清零 `score / stats / elapsedMs / dropAcc / clearing / autoGravity / particles / popups / fireworks / lastSummary / overReason` → 生成 `current` 与 `next`（`next` 避开 `current.color`）→ `state = 'playing'` → `audio.setScene('playing')` → `audio.playStart()`。
 - **`toMenu(options)`**：记录是否从 `playing / paused` 退出；重置为 `menu`、清空棋盘 / 方块 / 特效 / 统计并保留 `difficulty`；`audio.setScene('menu')`；根据 `options.sound` 播放 `playExit`（`'exit'`）或 `playClick`（`'click'`）。
 - **`setPaused(paused)`**：仅在 `playing ↔ paused` 间切换；暂停时取消软降并 `setScene('paused')`；恢复时 `dropAcc = 0`、`setScene('playing')`。
 - **`setSoftDrop(on)`**：仅在 `playing` 时生效；触屏松键、暂停、游戏结束、窗口失焦都会清零。
@@ -326,7 +330,7 @@ recordRun(history, run, rng?)
 - 玩家动作只有三个入口：`move(dx)`、`rotate(dir = 1)`、`setSoftDrop(on)`。它们都检查 `state === 'playing'`、存在 `current` 且不在 `clearing`；`move` / `rotate` 失败不播放音效，成功分别 `playMove` / `playRotate`。
 - `update(rawDt)` 顺序：
   1. `dt = clamp(rawDt, 0, 0.1)`，`time += dt`；非 `playing` 返回。
-  2. `elapsedMs += dt × 1000`；`_updateFx(dt)`（粒子与浮字即使在消行动画中也会继续运动）。
+  2. `elapsedMs += dt × 1000`；`_updateFx(dt)`（粒子、浮字与消行烟花即使在消行动画中也会继续运动）。
   3. 若 `clearing`：递减 `t`，归零时 `_finishClear()`（移除满行、`clearing = null`、`_spawnNext()`），然后返回——消行动画期间不下落、不接受移动 / 旋转。
   4. 若 `autoGravity && current && next`：按 `getFallInterval(difficulty, stats.lines, softDrop)` 消耗 `dropAcc`；每步若下方不碰撞则 `current.y++`，否则 `_lockCurrent()` 并结束本帧。
 - `autoGravity` 只由调试接口 `setGravity(false)` 关闭；关闭后仍然计时（便于用时测试）、仍可移动 / 旋转 / 手动 `lockNow()`，但不会自动下落。
@@ -349,7 +353,7 @@ _applyClear(rows):
   score += points; lines += rows.length; clearEvents += 1
   对应档位计数 +1；maxCombo = max(maxCombo, bucket)
   clearing = { rows, t: 0.26, duration: 0.26, lines: rows.length, bucket, points }
-  playLineClear(bucket); 生成粒子与 +points 浮字; hooks.onLineClear / onScore
+  playLineClear(bucket); 生成粒子、消行烟花与 +points 浮字; hooks.onLineClear / onScore
 
 _finishClear():
   rows = clearing.rows; clearing = null
@@ -382,12 +386,13 @@ _gameOver(reason):
 - `_applyClear` 先更新 `score` 与 `stats`，再进入 260 ms 动画；因此 HUD 分数与 `getState()` 在锁定瞬间即反映新值，而棋盘收束在动画后进行。
 - `hooks.onScore` 被 UI 用于给分数卡添加一次性 `.is-bump` 动画；`_pulseScore()` 移除类、强制回流再添加以支持连续触发。
 
-### 4.6 消行粒子与得分浮字
+### 4.6 消行粒子、烟花与得分浮字
 
 - `_emitClearFx(rows, bucket, points)`：
   - 粒子：从被消除行现有颜色中取样，生成 `min(96, 行数 × 10)` 个粒子；`x / y` 以格为单位，初速度横向 ±4、纵向 −1.2 至 −6 格/秒，重力 15 格/秒²，寿命 0.5–0.9 秒，随机旋转；超过 `MAX_FX_PARTICLES` 丢弃最旧项。
   - 浮字：`{ text: '+10|+30|+50|+70', sub: '单行消除' | '双行连消' | '三行连消' | '四行连消', t, duration: 1.08, y, color: CLEAR_COLORS[bucket], big: bucket === 4 }`；最多保留 4 条。
-- `_updateFx(dt)` 在每帧 `playing` 开头调用，推进粒子与浮字并过滤过期项；`finishClear()` 调试入口不会清空它们，便于观察。
+  - 烟花（`_emitFireworks(rowSet, bucket, colors)`）：每个被消除的行上错落生成 2 发（四行连消每行 3 发）`fireworks` 记录：`{ x, y: 行中心 r + 0.5, color: FIREWORK_COLORS 主色, accent: 被消除行中的一种浅色, t: 0, delay, duration, radius, sparks[] }`。`x` 在该行宽度内均分并抖动 ±1.1 列、夹在 0.8–9.2 列；`delay = 0.02 + j × 0.055 + 行序 × 0.04 + rand × 0.03`；`duration = 0.46 + rand × 0.14 + (三 / 四行 ? 0.04 : 0)`，即单发延迟 + 绽放总时长 ≤ 0.9 s；`radius = 1.75 + rand × 0.85 + (bucket − 1) × 0.14` 格；每发 15–19 颗火花，角度均匀分布加抖动，速度系数 0.62–1.14，每 4 颗一颗用辅色、每 5 颗一颗白色高光，各带拖尾系数。最多保留 18 发。
+- `_updateFx(dt)` 在每帧 `playing` 开头调用，推进粒子、浮字与烟花（`f.t += dt`）并过滤过期项（烟花在 `t ≥ delay + duration` 时移除）；`finishClear()` 调试入口不会清空它们，便于观察；`_gameOver` 会清空烟花，`start() / toMenu()` 重置全部特效数组；`clearFx()` 调试接口同时清空粒子、浮字与烟花。测试用 `advance()` 推进 600 ms 后断言 `fireworks.length === 0`，验证烟花快速消失。
 
 ---
 
@@ -598,7 +603,14 @@ function getTileBox(cw, ch) {
 5. **当前方块**：若 `showActive`，遍历 `getPieceCells(current)` 调用 `drawPastelTile`（暂停时 `alpha = 0.72`）。`gameover` 时不绘制当前块。
 6. **消行闪光**：若 `clearing`，进度 `k = 1 - t / duration`；每个待消行叠白色横扫：全行填充 `flash`（`0.16 + 0.56k`），中部圆角横条（宽度 `0.18w → 1.0w`，高度 30% 行高，白色 80%），以及细亮线。
 7. **粒子**：以格坐标绘制旋转小圆角方块，边长 `max(2, size × cw × 0.85 × (1 - 0.4 × lifeK))`，透明度 `1 - lifeK²`。
-8. **得分浮字**：在 `w / 2` 处绘制深蓝 `rgba(32,42,68,0.95)` 圆角胶囊（描边为档位色 85%），上排 `+分数` 用 Barlow Condensed 800（`cw × 1.38` 或四行 `1.62`，入场弹性 0.78→1.0），下排标签用得意黑（`cw × 0.38`），1.08 s 内上浮 `1.15 ch` 并在后 30% 淡出。
+8. **消行烟花**（逐发绘制 `game.fireworks`，`lt = t − delay`，`p = lt / duration`，`launch = 0.22`）：
+   - 升空阶段 `p < launch`：从行中心下方约 0.95 格处沿曲线升到 `(x, 行中心)` 的亮头 + 线性渐变拖尾（主色 95% → 45% → 0，线宽 `max(2, cw × 0.13)`，圆头），亮头为 `pal.flash` 白色小圆。
+   - 绽放阶段 `e = (p − launch) / (1 − launch)`，缓动 `ease = 1 − (1 − e)³`、淡出 `fade = (1 − e)^1.6`，爆裂半径 `R = radius × cw × ease`：
+     - 冲击光环：`e < 0.7` 时画半径 `0.92R` 的主色圆环，透明度 `(1 − e / 0.7) × 0.55`；
+     - 中心闪光：`e < 0.45` 时画半径 `0.8R + 0.25cw` 的径向渐变（白 92% → 主色 50% → 透明）；
+     - 放射火花：每颗沿角度 `a` 飞行 `R × s + 0.14cw` 并带下坠 `0.55ch × e²`，从 `(px − dx × tail, py − dy × tail)` 到 `(px, py)` 画圆头短线 + 圆形亮头，`tail = cw × trail × (0.35 + 0.65 × ease) × 0.42`，颜色为 `pal.flash`（白色高光）或主色 / 辅色，整体透明度 `fade`。
+   - 所有绘制包在 `ctx.save() / restore()` 中，位于粒子之后、得分浮字之下（浮字胶囊覆盖在烟花上方保持可读）。
+9. **得分浮字**：在 `w / 2` 处绘制深蓝 `rgba(32,42,68,0.95)` 圆角胶囊（描边为档位色 85%），上排 `+分数` 用 Barlow Condensed 800（`cw × 1.38` 或四行 `1.62`，入场弹性 0.78→1.0），下排标签用得意黑（`cw × 0.38`），1.08 s 内上浮 `1.15 ch` 并在后 30% 淡出。
 
 **`_renderNext(pal)`**：填充 `nextBg` 与点阵底纹。CSS 将 `#nextCanvas` 设为 `width: 100%; height: calc(var(--cell) * 4)`（宽画布，宽度随 `.next-wrap` 等于棋盘 Canvas 宽度 `10 × --cell`），与棋盘共享 `.game-layout` 上的 `--cell`。渲染时格距直接取棋盘每格的像素尺寸：`size = boardCanvas.width >= COLS ? boardCanvas.width / COLS : min(w, h) / 4`；再以宽画布中央的 `4 × 4` 格区域为基准（`grid = size * 4`、`baseX = (w - grid) / 2`、`baseY = (h - grid) / 2`），把旋转态矩阵按 `ox = baseX + (grid - cols * size) / 2`、`oy = baseY + (grid - rows * size) / 2` 居中，逐格调用同一个 `drawPastelTile()`。因此预览中的积木满格无缝、颜色 / 形状 / 朝向与实际登场完全相同，每块像素边长与棋盘上的积木严格一致（1920 × 1080 下 47 px 画布 462 × 188，1440 × 900 下 39.4 px 画布 386 × 157.6，390 × 844 下 24.5 px 画布 241 × 98），同时画布两侧剩余的宽度只显示点阵底纹；`.next-wrap` 外宽 = 「下一个」卡片外宽 = 棋盘外框 = 棋盘 Canvas = `10 × --cell`，预览区域与棋盘等宽。`syncHud` 同步 `#nextName` 为「形状中文名 · 颜色名」（如 `L 形 · 薰衣草`，颜色不在 8 色表时显示 `浅色`）。
 
@@ -629,18 +641,21 @@ function getTileBox(cw, ch) {
 | `.game-layout --cell`（桌面 ≥ 981 px，棋盘与预览共享） | `clamp(24px, min((100dvh - 112px) / 20, (100dvh - 196px) × 1.3 / 20, (100vw - 790px) / 10), 47px)` | 旧上限 36 → 47 px；前一项保证 900 px 高视口完整可见；第二项允许完整 ×1.3；第三项防止窄桌面挤压 |
 | `.game-layout --board-outer` | `calc(var(--cell) * 10)` | 桌面右侧网格列宽 = 「下一个」卡片外宽 = 预览区域外宽 = 棋盘外框宽度 = 棋盘 Canvas 宽度 |
 | `.game-layout` | `max-width: 1480px; grid-template-columns: minmax(0, 302px) auto minmax(0, var(--board-outer)); gap: clamp(18px, 2.8vw, 42px)` | 旧 1120 / 232 / 32；中间列 = 棋盘外框（`10 × --cell`），右栏 = 预览卡片宽度 = 同值 `10 × --cell` |
-| `.board-frame` | `position: relative; padding: 0; border: 0; border-radius: 16px; background: transparent; box-shadow: 9px 9px 0 var(--pop-1)` | 不再用占宽的 padding / border 包边，外宽 = 画布宽度 = `10 × --cell`；硬投影不占布局宽度 |
+| 全页圆角 | `border-radius: 5px`（共 60 处声明统一为 5px；`.diff-summary` 为 `0 5px 5px 0` 保留左侧强调竖条直角，`.board-frame::after` 为 `inherit`，`.next-wrap` 保持 `0` 由卡片 `overflow: hidden` 裁切） | 页面上所有圆角边框统一为 5px（卡片、按钮、徽标、键帽、画布、弹层、提示条、背景装饰块等），不再是此前的 13–28 px 大圆角与胶囊形 |
+| `.board-frame` | `position: relative; padding: 0; border: 0; border-radius: 5px; background: transparent; box-shadow: 9px 9px 0 var(--pop-1)` | 不再用占宽的 padding / border 包边，外宽 = 画布宽度 = `10 × --cell`；硬投影不占布局宽度 |
 | `.board-frame::after` | `position: absolute; inset: 0; z-index: 1; border: 2px solid var(--frame-edge); border-radius: inherit; pointer-events: none` | 边框覆盖层贴齐画布内缘绘制（白天墨蓝 `#202A44` / 黑夜奶油 `#F5F0E7`），只覆盖最外 2 px，不改变布局尺寸；`--frame-bg` 变量随之移除 |
 | `#boardCanvas` | `width: calc(var(--cell) * 10); height: calc(var(--cell) * 20)` | 1:2 宽高比，1 CSS px 网格；与棋盘外框、预览卡片、预览区域外宽完全相等 |
-| `.next-card` | `width: 100%; padding: 19px 0 0; border: 0; border-radius: 26px; overflow: hidden` | 外宽 = 右侧栏 `--board-outer` = `10 × --cell` = 棋盘外框；去掉占宽的 border 与水平内边距，2 px 墨线描边改由 `.col-right .next-card { box-shadow: 0 0 0 2px var(--ink), 6px 6px 0 var(--pop-1) }` 外环绘制（不占布局宽度）；`overflow: hidden` 让底部预览区随卡片圆角裁切 |
+| `.next-card` | `width: 100%; padding: 19px 0 0; border: 0; border-radius: 5px; overflow: hidden` | 外宽 = 右侧栏 `--board-outer` = `10 × --cell` = 棋盘外框；去掉占宽的 border 与水平内边距，2 px 墨线描边改由 `.col-right .next-card { box-shadow: 0 0 0 2px var(--ink), 6px 6px 0 var(--pop-1) }` 外环绘制（不占布局宽度）；`overflow: hidden` 让底部预览区随卡片 5 px 圆角裁切 |
 | `.next-wrap` | `width: 100%; margin: 12px 0 0; padding: 6px 4px 8px; border: 0; border-top: 1.5px dashed var(--line-strong); border-radius: 0; background: var(--surface-2); overflow: hidden` | 铺满卡片内容宽度：外宽 = 卡片 = 棋盘外框 = 棋盘 Canvas = `10 × --cell`；顶部 1.5 px 虚线分隔卡头，底部随卡片圆角裁切，画布四周保留 4–8 px 底色留白；手机端 `margin: 5px 0 0; padding: 2px 2px 4px`（≤ 640 px 时 `margin-top: 4px`） |
 | `#nextCanvas` | `width: 100%; height: calc(var(--cell) * 4)` | 宽画布：宽 = 预览区内容宽度（`10 × --cell − 8 px` 桌面 / `− 4 px` 手机），高 = 4 格；积木仍以棋盘单格像素绘制在中央 4 × 4 格内 |
-| `.col-right .keys-card` | `width: min(302px, 100%); align-self: center` | 右栏为棋盘宽度，键位卡保持 302 px 并居中（1024 px 窄桌面下为 240 px） |
+| `.col-right .keys-card` | `width: 100%; align-self: stretch` | 「操作」键位卡宽度与上方「下一个」卡片、棋盘一致并左右对齐（1920 × 1080 下 470 px、1440 × 900 下 394 px、1366 × 768 下 328 px、1024 × 768 下 240 px；此前固定 302 px 居中） |
+| `.touch-controls` | `width: 100%; justify-content: space-between; gap: 0; margin-top: 2px` | 底部触屏操作按钮区域横向铺满棋盘宽度（= 得分条 = 「下一个」卡片 = `10 × --cell`），首尾按钮外缘与棋盘左右对齐；宽屏触控设备同样生效 |
+| `.touch-btn` | `width: clamp(32px, --cell × 2.04, 52px); height: clamp(34px, --cell × 1.96, 48px); font-size: clamp(13px, --cell × 0.78, 19px)`；≤ 640 px 时宽上限 50 px、高 `clamp(34px, --cell × 1.796, 44px)`；`.touch-btn--drop` 字号 `clamp(12px, --cell × 0.66, 16px)` | 按键尺寸随格距缩放：390 × 844 下 50 × 44 px（4 键恰好占 200 px，间距均分 15 px），360 × 640 下 32.6 × 34 px，始终不超过棋盘宽度 |
 | `@media (min-width: 981px) and (max-width: 1420px)` | 列 `minmax(0, 260px) auto minmax(0, var(--board-outer))`，间距 22 px；`.col-right .next-card { padding: 16px 0 0 }`；分数 64–84 px | 避免 1366 × 768 横向溢出，同时保持零水平内边距使卡片与预览区域仍等于棋盘（`10 × --cell`） |
 | `.col` | 间距 16 px | 旧 13 |
-| `.hud-card` | 圆角 26 px，内边距 19 / 22 px，硬投影 `6px 6px` | 配合 302 px 栏宽 |
+| `.hud-card` | 圆角 5 px，内边距 19 / 22 px，硬投影 `6px 6px` | 配合 302 px 栏宽 |
 | HUD 字号 | 卡头标题 14 px，分数上限 94 px，指标 25 px，计分表 14 / 加权 22 px，键位 13.5 px | 约 +12–15% |
-| `.board-top-tag` | 高 29 px、字号 12 px、`top: -16px` | 随棋盘放大；标签底缘压在第 0 行（危险区，对局中恒为空）上方 |
+| `.board-top-tag` | 高 29 px、字号 12 px、`top: -16px`、圆角 5 px | 随棋盘放大；标签底缘压在第 0 行（危险区，对局中恒为空）上方 |
 
 **最终实测**（`tools/screenshot.mjs` 与测试第 4、11 组）：
 
@@ -650,13 +665,13 @@ function getTileBox(cw, ch) {
 | 1440 × 900 | 39.4 px | 约 394 × 788 px（旧 352 × 704，+12%） | 约 39.4 px，满格无缝（旧 31.3 px） | 302 px | 394 / 394 / 394 / 394 / 386 × 157.6 px，每格 39.4 px |
 | 1366 × 768 | 32.8 px | 328 × 656 px | 满格无缝 | 260 px（媒体查询收敛） | 328 / 328 / 328 / 328 / 320 × 131.2 px，每格 32.8 px |
 | 1024 × 768 | 24.0 px | 240 × 480 px | 满格无缝 | 260 px（右侧键位卡 240 px） | 240 / 240 / 240 / 240 / 232 × 96 px，每格 24.0 px |
-| 390 × 844（手机） | 24.5 px | 245 × 490 px | 24.5 px，满格无缝（旧 24.9 px） | 顶部得分条 245 px（与棋盘同宽）、与棋盘左右对齐 | 245 / 245 / 245 / 245 / 241 × 98 px，每格 24.5 px |
-| 360 × 640（小屏手机） | 16.0 px | 160 × 320 px | 16.0 px，满格无缝 | 顶部得分条 160 px（与棋盘同宽） | 160 / 160 / 160 / 160 / 156 × 64 px，每格 16.0 px |
+| 390 × 844（手机） | 24.5 px | 245 × 490 px | 24.5 px，满格无缝（旧 24.9 px） | 顶部得分条 245 px、底部触屏键 50 × 44 px × 4 横跨 245 px，均与棋盘同宽对齐 | 245 / 245 / 245 / 245 / 241 × 98 px，每格 24.5 px |
+| 360 × 640（小屏手机） | 16.0 px | 160 × 320 px | 16.0 px，满格无缝 | 顶部得分条 160 px、底部触屏键 32.6 × 34 px × 4 横跨 160 px，均与棋盘同宽对齐 | 160 / 160 / 160 / 160 / 156 × 64 px，每格 16.0 px |
 
 **断点**：
 
-- `≤ 980 px`：主菜单单列（隐藏拼贴积木、缩小标题）；游戏改为纵向三行居中堆叠 `"left" / "right" / "stage"`：第一行紧凑得分条（左侧得分，右侧卡头与移动端行数 / 用时），第二行「下一个」预览卡，第三行棋盘与四个触屏键。`.col-left, .col-right { width: calc(var(--cell) * 10); align-items: stretch }` 使顶部得分条、「下一个」卡片、预览区与棋盘外框、棋盘 Canvas 全部同为 `10 × --cell` 并左右对齐；得分条内容按 `--cell` 用 `clamp()` 缩放：`.score-card` 的 `column-gap: clamp(6px, --cell × 0.49, 12px)`、`padding: clamp(5px, --cell × 0.29, 7px) clamp(7px, --cell × 0.49, 12px) clamp(5px, --cell × 0.33, 8px)`；`.hud-card__top` 字号 `clamp(9.5px, --cell × 0.47, 11.5px)`；`.diff-badge` 高 `clamp(18px, --cell × 0.9, 22px)`、字号 `clamp(9.5px, --cell × 0.45, 11px)`；`.score-value` 的 `min-width: clamp(28px, --cell × 2.2, 56px)`（0 分时不塌陷）、字号 `clamp(26px, --cell × 1.71, 42px)`；`.score-mobile-stats` 字号 `clamp(8.5px, --cell × 0.44, 11px)`、`gap: clamp(2px, --cell × 0.22, 8px)`、`white-space: nowrap`，其中 `b` 字号 `clamp(11px, --cell × 0.6, 15px)`。`.col-right .next-card { padding: 7px 0 0; border-radius: 16px; box-shadow: 0 0 0 2px var(--ink), 3px 3px 0 var(--pop-1) }`，`.col-right .next-card { padding: 7px 0 0; border-radius: 16px; box-shadow: 0 0 0 2px var(--ink), 3px 3px 0 var(--pop-1) }`，`.next-wrap { width: 100%; margin: 5px 0 0; padding: 2px 2px 4px; border: 0; border-top: 1.5px dashed var(--line-strong); border-radius: 0 }`，外宽同为 `10 × --cell`，与棋盘外框、棋盘 Canvas 左右对齐（棋盘直接位于预览区正下方）；卡头 `.hud-card__top { padding: 0 12px }`。`.stats-card / .paytable-card / .keys-card` 隐藏；`.game-layout --cell = clamp(16px, min((100dvh - 274px) / 24, (100vw - 40px) / 10), 36px)`（高度同时求解棋盘 20 格与预览 4 格，共 24 格，并预留得分条、预览卡片、触屏键）。`.screen-game { padding: 2px 8px 10px; overflow-y: auto }`。分享弹层在上半区改为 320 px + 自适应的两列。
-- `≤ 640 px`：顶栏昼夜 / 声音 / 历史按钮只保留图标（`aria-label` 与 `title` 保留）；`.game-layout --cell = clamp(15px, min((100dvh - 256px) / 24, (100vw - 40px) / 10), 34px)`（390 × 844 下为 24.5 px，游戏区无纵向滚动条）；`.score-card` 内边距收紧为 `clamp(5px, --cell × 0.245, 6px) clamp(7px, --cell × 0.45, 11px) clamp(5px, --cell × 0.29, 7px)`、分数 `clamp(24px, --cell × 1.63, 40px)`（390 × 844 → 6 / 11 / 7 px、约 40 px；360 × 640 → 5 / 7 / 5 px、约 26 px）；`.col-right .next-card` 内边距 6px 0 0、`.next-name` 缩至 11.5 px 保持单行、`.next-wrap { margin-top: 4px }`；难度卡隐藏右侧刻度条，按钮整行排列；结果统计 3 列、消行胶囊 2 列、历史统计 2 列；分享弹层单列、按钮整行。
+- `≤ 980 px`：主菜单单列（隐藏拼贴积木、缩小标题）；游戏改为纵向三行居中堆叠 `"left" / "right" / "stage"`：第一行紧凑得分条（左侧得分，右侧卡头与移动端行数 / 用时），第二行「下一个」预览卡，第三行棋盘与四个触屏键。`.col-left, .col-right { width: calc(var(--cell) * 10); align-items: stretch }` 使顶部得分条、「下一个」卡片、预览区与棋盘外框、棋盘 Canvas 全部同为 `10 × --cell` 并左右对齐；得分条内容按 `--cell` 用 `clamp()` 缩放：`.score-card` 的 `column-gap: clamp(6px, --cell × 0.49, 12px)`、`padding: clamp(5px, --cell × 0.29, 7px) clamp(7px, --cell × 0.49, 12px) clamp(5px, --cell × 0.33, 8px)`；`.hud-card__top` 字号 `clamp(9.5px, --cell × 0.47, 11.5px)`；`.diff-badge` 高 `clamp(18px, --cell × 0.9, 22px)`、字号 `clamp(9.5px, --cell × 0.45, 11px)`；`.score-value` 的 `min-width: clamp(28px, --cell × 2.2, 56px)`（0 分时不塌陷）、字号 `clamp(26px, --cell × 1.71, 42px)`；`.score-mobile-stats` 字号 `clamp(8.5px, --cell × 0.44, 11px)`、`gap: clamp(2px, --cell × 0.22, 8px)`、`white-space: nowrap`，其中 `b` 字号 `clamp(11px, --cell × 0.6, 15px)`。`.col-right .next-card { padding: 7px 0 0; border-radius: 5px; box-shadow: 0 0 0 2px var(--ink), 3px 3px 0 var(--pop-1) }`，`.next-wrap { width: 100%; margin: 5px 0 0; padding: 2px 2px 4px; border: 0; border-top: 1.5px dashed var(--line-strong); border-radius: 0 }`，外宽同为 `10 × --cell`，与棋盘外框、棋盘 Canvas 左右对齐（棋盘直接位于预览区正下方）；卡头 `.hud-card__top { padding: 0 12px }`。底部 `.touch-controls { display: flex; width: 100%; justify-content: space-between; gap: 0 }` 让触屏键区域横跨棋盘宽度，`.touch-btn` 宽 `clamp(32px, --cell × 2.04, 52px)`、高 `clamp(34px, --cell × 1.96, 48px)`、字号 `clamp(13px, --cell × 0.78, 19px)`，首尾按钮外缘与棋盘左右对齐。`.stats-card / .paytable-card / .keys-card` 隐藏；`.game-layout --cell = clamp(16px, min((100dvh - 274px) / 24, (100vw - 40px) / 10), 36px)`（高度同时求解棋盘 20 格与预览 4 格，共 24 格，并预留得分条、预览卡片、触屏键）。`.screen-game { padding: 2px 8px 10px; overflow-y: auto }`。分享弹层在上半区改为 320 px + 自适应的两列。
+- `≤ 640 px`：顶栏昼夜 / 声音 / 历史按钮只保留图标（`aria-label` 与 `title` 保留）；`.game-layout --cell = clamp(15px, min((100dvh - 256px) / 24, (100vw - 40px) / 10), 34px)`（390 × 844 下为 24.5 px，游戏区无纵向滚动条）；`.score-card` 内边距收紧为 `clamp(5px, --cell × 0.245, 6px) clamp(7px, --cell × 0.45, 11px) clamp(5px, --cell × 0.29, 7px)`、分数 `clamp(24px, --cell × 1.63, 40px)`（390 × 844 → 6 / 11 / 7 px、约 40 px；360 × 640 → 5 / 7 / 5 px、约 26 px）；`.col-right .next-card` 内边距 6px 0 0、`.next-name` 缩至 11.5 px 保持单行、`.next-wrap { margin-top: 4px }`；`.touch-btn` 宽上限收紧为 50 px、高 `clamp(34px, --cell × 1.796, 44px)`（390 × 844 下 50 × 44 px，360 × 640 下 32.6 × 34 px）；难度卡隐藏右侧刻度条，按钮整行排列；结果统计 3 列、消行胶囊 2 列、历史统计 2 列；分享弹层单列、按钮整行。
 - `≤ 380 px`：进一步缩小品牌字号、顶栏按钮与昼夜按钮内边距。
 - `(hover: none) and (pointer: coarse) and (min-width: 981px)`：横屏平板保留三栏，同时显示触屏键，`--cell` 再叠加 `(100dvh - 184px) / 20` 约束。
 - `prefers-reduced-motion: reduce`：所有动画与过渡压到 0.001 ms，拼贴积木停止漂浮。
@@ -693,7 +708,7 @@ function frame(now) {
 | `lockNow()` | 在 `playing` 且无 `clearing` 时调用真实 `_lockCurrent()` |
 | `finishClear()` | 立即执行 `_finishClear()`（跳过剩余动画时间） |
 | `forceGameOver()` | 在非 `menu / gameover` 状态调用真实 `_gameOver('debug')`（走历史写入、音效与结算 UI） |
-| `clearFx()` / `render()` / `clearStorage()` | 清空粒子浮字 / 立即同步 HUD 并重绘 / 清空 `localStorage` |
+| `clearFx()` / `render()` / `clearStorage()` | 清空粒子、浮字与烟花 / 立即同步 HUD 并重绘 / 清空 `localStorage` |
 | `advance(ms)` | 以最多 1/60 s 步长同步调用 `ui.tick(dt)` 推进指定毫秒数（单次调用上限 2000 步） |
 
 `logic` 子对象暴露全部纯常量与函数（含 `TILE_RATIO = 1`、`TILE_GAP = 0`、`recordRun`、`normalizeHistory`、`loadPrefs` 等）；`share` 子对象暴露 `SHARE_CARD`、`SHARE_PALETTES`、`SITE_URL`、`GITHUB_URL`、`buildShareText`、`renderSharePoster`。
@@ -785,6 +800,8 @@ function frame(now) {
 - **像素级尺寸验收**：`TILE_RATIO === 1`、`TILE_GAP === 0`；在 2 × 4 相邻同色积木区域上采样 17 个点（内部、水平 / 垂直边界两侧、四角附近），断言每个点都不是棋盘底色且满足玫瑰粉的通道关系；并实测 1920 × 1080 / 1440 × 900 / 1366 × 768 / 1024 × 768 / 980 × 800 / 820 × 1180 / 390 × 844 / 360 × 640 的布局尺寸及无横向溢出。
 - **棋盘、预览卡片与预览区域等宽验收**：第 4 组与第 11 组分别测量 `#boardFrame` 外宽、`.next-card` 外宽、`.next-wrap` 外宽与 `#boardCanvas` 宽度，断言棋盘外框外宽 = 「下一个」卡片外宽 = 预览区域外宽 = 棋盘 Canvas 宽度（`10 × --cell`）；第 4 组还断言预览区域中心与卡片中心一致；手机端与 360 × 640 小屏断言「下一个」卡片与棋盘左右对齐、水平居中对齐、卡片外缘与预览区域外缘对齐、预览区域左右边缘与棋盘 Canvas 对齐；390 × 844 另断言 `.screen-game` 无纵向滚动（`scrollHeight <= clientHeight + 1`）且触屏键完整位于视口内。1366 × 768、1024 × 768、980 × 800、820 × 1180、360 × 640 逐一在循环中校验外框 = 卡片 = 预览区 = Canvas、窄屏居中对齐与无横向溢出。
 - **顶部得分条等宽验收**：手机 390 × 844 下测量 `.score-card` 外宽、左右边缘与棋盘外框比较，断言得分条外宽 = 「下一个」卡片 = 棋盘外框（同为 245 px）且与棋盘左右对齐；并遍历得分条内 `.hud-card__top`、其子元素、`.score-value`、`.score-mobile-stats` 及其子元素的边界框，断言全部落在卡片边框内（含底部）不溢出。980 × 800、820 × 1180、360 × 640 的循环同样校验得分条 = 棋盘 = 「下一个」卡片宽度、得分条与棋盘左右对齐且文字不溢出。实测 360 × 640 下得分条与棋盘均为 160 px，4 位分数 + 3 位消行数 + 99:59 用时组合仍不溢出。
+- **操作区对齐与圆角验收**：第 11 组在 1920 × 1080、1440 × 900 及 1366 × 768、1024 × 768 循环中测量 `.keys-card`，断言其外宽与左右边缘等于 `.next-card`（「操作」键位卡与「下一个」卡片对齐）；在 390 × 844、360 × 640、980 × 800、820 × 1180 断言 `.touch-controls` 宽度 = 棋盘宽度、「下一个」卡片宽度，左右边缘与棋盘对齐，首尾 `.touch-btn` 外缘与棋盘对齐且按键不超出棋盘宽度。第 1 组与第 11 组（手机游戏界面）分别遍历 `body *` 全部元素，断言计算四角圆角只允许 `0px` 或 `5px`，并抽样校验 17 个关键选择器为 `5px`、`.diff-summary` 左上为 `0px`。
+- **消行烟花验收**：第 5 组对单行 / 双行 / 三行 / 四行 4 个构造局面，在 `lockNow()` 后读取 `game.fireworks`：断言数量 ≥ 行数 × 2（四行每行 3 发共 12 发）、所有 `y = 行号 + 0.5` 落在被消除行上且覆盖每个被消除行、每发火花数 ≥ 12、`delay + duration ≤ 0.9 s`；`advance(420)` 收束并校验棋盘后，再 `advance(600)` 断言 `fireworks.length === 0`，确认烟花快速消失。
 - **强制等待上限**：`waitFor` 默认 8 s；音频状态最多等 5 s；保存 / 复制 / 系统分享使用页面内轮询（≤ 2–4 s）再读取结果，避免固定睡眠造成偶发失败。
 
 ### 9.3 截图工具（`tools/screenshot.mjs`）

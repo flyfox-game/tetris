@@ -72,6 +72,8 @@ const SHAPES = {
 const LINE_POINTS = [0, 10, 30, 50, 70];
 const CLEAR_LABELS = ['', '单行', '双行', '三行', '四行'];
 const CLEAR_COLORS = ['', '#B8E6B0', '#A9C8F5', '#C5B3F0', '#FFB48A'];
+/* 消行烟花主色：饱和度高于积木浅色，在白天与黑夜的棋盘底上都清晰可见 */
+const FIREWORK_COLORS = ['#FF6FA5', '#FFB03A', '#FFD93D', '#4FD6A3', '#49BDF5', '#A98BFF', '#FF8A65'];
 
 /* ───────────────────────── 浅色系随机配色 ───────────────────────── */
 
@@ -1365,6 +1367,7 @@ class Game {
     this.autoGravity = true;      // 仅测试接口可关闭
     this.particles = [];
     this.popups = [];
+    this.fireworks = [];          // 消行烟花：{ x, y, color, accent, t, delay, duration, radius, sparks[] }
     this.lastSummary = null;
     this.overReason = null;
     this.rng = Math.random;
@@ -1394,6 +1397,7 @@ class Game {
     this.autoGravity = true;
     this.particles = [];
     this.popups = [];
+    this.fireworks = [];
     this.lastSummary = null;
     this.overReason = null;
 
@@ -1419,6 +1423,7 @@ class Game {
     this.dropAcc = 0;
     this.particles = [];
     this.popups = [];
+    this.fireworks = [];
     this.board = createEmptyBoard();
     this.elapsedMs = 0;
     this.score = 0;
@@ -1597,6 +1602,7 @@ class Game {
     this.state = 'gameover';
     this.overReason = reason || 'top';
     this.clearing = null;
+    this.fireworks = [];
     this.softDrop = false;
     this.dropAcc = 0;
 
@@ -1669,6 +1675,50 @@ class Game {
       big: bucket === 4,
     });
     if (this.popups.length > 4) this.popups.splice(0, this.popups.length - 4);
+
+    this._emitFireworks(rowSet, bucket, colors);
+  }
+
+  /* 消行烟花：每个被消除的行上错落升起 2–3 发烟花（四行连消每行 3 发），升空后绽放为放射火花，
+     单发总时长（延迟 + 绽放）不超过约 0.85 s，绽放后快速淡出并被移除 */
+  _emitFireworks(rowSet, bucket, colors) {
+    const unique = Array.from(new Set(colors));
+    const perRow = bucket >= 4 ? 3 : 2;
+    let idx = 0;
+    rowSet.forEach((r, rowIdx) => {
+      for (let j = 0; j < perRow; j++) {
+        const main = FIREWORK_COLORS[(idx * 3 + Math.floor(Math.random() * 2)) % FIREWORK_COLORS.length];
+        const accent = unique.length ? unique[(idx + j) % unique.length] : PASTEL_COLORS[(idx + j) % PASTEL_COLORS.length];
+        const sparkCount = 15 + Math.floor(Math.random() * 5);
+        const rotation = Math.random() * Math.PI * 2;
+        const sparks = [];
+        for (let s = 0; s < sparkCount; s++) {
+          sparks.push({
+            a: rotation + (s / sparkCount) * Math.PI * 2 + (Math.random() - 0.5) * 0.38,
+            s: 0.62 + Math.random() * 0.52,
+            size: 0.085 + Math.random() * 0.075,
+            color: s % 4 === 0 ? accent : main,
+            white: s % 5 === 0,
+            trail: 0.6 + Math.random() * 0.5,
+          });
+        }
+        this.fireworks.push({
+          x: clamp((COLS * (j + 0.5)) / perRow + (Math.random() - 0.5) * 2.2, 0.8, COLS - 0.8),
+          y: r + 0.5,
+          color: main,
+          accent,
+          t: 0,
+          delay: 0.02 + j * 0.055 + rowIdx * 0.04 + Math.random() * 0.03,
+          duration: 0.46 + Math.random() * 0.14 + (bucket >= 3 ? 0.04 : 0),
+          radius: 1.75 + Math.random() * 0.85 + (bucket - 1) * 0.14,
+          sparks,
+        });
+        idx++;
+      }
+    });
+    if (this.fireworks.length > 18) {
+      this.fireworks.splice(0, this.fireworks.length - 18);
+    }
   }
 
   _updateFx(dt) {
@@ -1682,6 +1732,8 @@ class Game {
     this.particles = this.particles.filter((p) => p.life < p.maxLife);
     for (const pop of this.popups) pop.t += dt;
     this.popups = this.popups.filter((pop) => pop.t < pop.duration);
+    for (const f of this.fireworks) f.t += dt;
+    this.fireworks = this.fireworks.filter((f) => f.t < f.delay + f.duration);
   }
 
   /* ───────────────────────── 供界面读取的派生状态 ───────────────────────── */
@@ -3299,6 +3351,90 @@ class UI {
       ctx.restore();
     }
 
+    // 消行烟花：升空拖尾 → 放射火花 + 冲击光环 + 中心闪光 → 快速淡出
+    for (const f of g.fireworks) {
+      const lt = f.t - f.delay;
+      if (lt < 0) continue;
+      const p = clamp(lt / f.duration, 0, 1);
+      const cx = clamp(f.x, 0.5, COLS - 0.5) * cw;
+      const cy = clamp(f.y, 0.5, ROWS - 0.5) * ch;
+      const launch = 0.22;
+      ctx.save();
+      ctx.lineCap = 'round';
+      if (p < launch) {
+        // 升空：亮头 + 渐隐拖尾
+        const lp = p / launch;
+        const ease = 1 - Math.pow(1 - lp, 2);
+        const startY = Math.min(h - ch * 0.25, cy + ch * 0.95);
+        const headY = startY + (cy - startY) * ease;
+        const tail = ch * (0.45 + 0.35 * lp);
+        const grad = ctx.createLinearGradient(cx, headY, cx, headY + tail);
+        grad.addColorStop(0, hexA(f.color, 0.95));
+        grad.addColorStop(0.55, hexA(f.color, 0.45));
+        grad.addColorStop(1, hexA(f.color, 0));
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = Math.max(2, cw * 0.13);
+        ctx.beginPath();
+        ctx.moveTo(cx, headY);
+        ctx.lineTo(cx, headY + tail);
+        ctx.stroke();
+        ctx.fillStyle = hexA(pal.flash, 0.95);
+        ctx.beginPath();
+        ctx.arc(cx, headY, Math.max(1.6, cw * 0.1), 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const e = clamp((p - launch) / (1 - launch), 0, 1);
+        const ease = 1 - Math.pow(1 - e, 3);
+        const fade = Math.pow(1 - e, 1.6);
+        const R = f.radius * cw * ease;
+        // 冲击光环
+        if (e < 0.7) {
+          ctx.globalAlpha = (1 - e / 0.7) * 0.55;
+          ctx.strokeStyle = f.color;
+          ctx.lineWidth = Math.max(1.5, cw * 0.075 * (1 - e * 0.5));
+          ctx.beginPath();
+          ctx.arc(cx, cy, R * 0.92, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        // 中心闪光
+        if (e < 0.45) {
+          const fl = 1 - e / 0.45;
+          const glowR = R * 0.8 + cw * 0.25;
+          const fg = ctx.createRadialGradient(cx, cy, 0, cx, cy, glowR);
+          fg.addColorStop(0, hexA(pal.flash, 0.92 * fl));
+          fg.addColorStop(0.45, hexA(f.color, 0.5 * fl));
+          fg.addColorStop(1, hexA(f.color, 0));
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // 放射火花（亮头 + 短拖尾，带轻微下坠）
+        for (const sp of f.sparks) {
+          const dist = R * sp.s + cw * 0.14;
+          const dx = Math.cos(sp.a);
+          const dy = Math.sin(sp.a);
+          const px = cx + dx * dist;
+          const py = cy + dy * dist + ch * 0.55 * e * e;
+          const tail = cw * sp.trail * (0.35 + 0.65 * ease) * 0.42;
+          const col = sp.white ? pal.flash : sp.color;
+          ctx.globalAlpha = clamp(fade * (sp.white ? 1 : 0.96), 0, 1);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = Math.max(1.4, cw * sp.size);
+          ctx.beginPath();
+          ctx.moveTo(px - dx * tail, py - dy * tail);
+          ctx.lineTo(px, py);
+          ctx.stroke();
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(1.3, cw * sp.size * 0.62), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
     // 得分浮字
     for (const pop of g.popups) {
       const k = clamp(pop.t / pop.duration, 0, 1);
@@ -3602,7 +3738,7 @@ class UI {
       afterDebugChange();
       return true;
     },
-    clearFx() { game.particles = []; game.popups = []; afterDebugChange(); },
+    clearFx() { game.particles = []; game.popups = []; game.fireworks = []; afterDebugChange(); },
     advance(ms) {
       let left = Math.max(0, Number(ms) || 0) / 1000;
       let guard = 0;

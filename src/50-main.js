@@ -201,7 +201,7 @@
       afterDebugChange();
       return true;
     },
-    clearFx() { game.particles = []; game.popups = []; afterDebugChange(); },
+    clearFx() { game.particles = []; game.popups = []; game.fireworks = []; afterDebugChange(); },
     advance(ms) {
       let left = Math.max(0, Number(ms) || 0) / 1000;
       let guard = 0;

@@ -1195,6 +1195,90 @@ class UI {
       ctx.restore();
     }
 
+    // 消行烟花：升空拖尾 → 放射火花 + 冲击光环 + 中心闪光 → 快速淡出
+    for (const f of g.fireworks) {
+      const lt = f.t - f.delay;
+      if (lt < 0) continue;
+      const p = clamp(lt / f.duration, 0, 1);
+      const cx = clamp(f.x, 0.5, COLS - 0.5) * cw;
+      const cy = clamp(f.y, 0.5, ROWS - 0.5) * ch;
+      const launch = 0.22;
+      ctx.save();
+      ctx.lineCap = 'round';
+      if (p < launch) {
+        // 升空：亮头 + 渐隐拖尾
+        const lp = p / launch;
+        const ease = 1 - Math.pow(1 - lp, 2);
+        const startY = Math.min(h - ch * 0.25, cy + ch * 0.95);
+        const headY = startY + (cy - startY) * ease;
+        const tail = ch * (0.45 + 0.35 * lp);
+        const grad = ctx.createLinearGradient(cx, headY, cx, headY + tail);
+        grad.addColorStop(0, hexA(f.color, 0.95));
+        grad.addColorStop(0.55, hexA(f.color, 0.45));
+        grad.addColorStop(1, hexA(f.color, 0));
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = Math.max(2, cw * 0.13);
+        ctx.beginPath();
+        ctx.moveTo(cx, headY);
+        ctx.lineTo(cx, headY + tail);
+        ctx.stroke();
+        ctx.fillStyle = hexA(pal.flash, 0.95);
+        ctx.beginPath();
+        ctx.arc(cx, headY, Math.max(1.6, cw * 0.1), 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        const e = clamp((p - launch) / (1 - launch), 0, 1);
+        const ease = 1 - Math.pow(1 - e, 3);
+        const fade = Math.pow(1 - e, 1.6);
+        const R = f.radius * cw * ease;
+        // 冲击光环
+        if (e < 0.7) {
+          ctx.globalAlpha = (1 - e / 0.7) * 0.55;
+          ctx.strokeStyle = f.color;
+          ctx.lineWidth = Math.max(1.5, cw * 0.075 * (1 - e * 0.5));
+          ctx.beginPath();
+          ctx.arc(cx, cy, R * 0.92, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        // 中心闪光
+        if (e < 0.45) {
+          const fl = 1 - e / 0.45;
+          const glowR = R * 0.8 + cw * 0.25;
+          const fg = ctx.createRadialGradient(cx, cy, 0, cx, cy, glowR);
+          fg.addColorStop(0, hexA(pal.flash, 0.92 * fl));
+          fg.addColorStop(0.45, hexA(f.color, 0.5 * fl));
+          fg.addColorStop(1, hexA(f.color, 0));
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.arc(cx, cy, glowR, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        // 放射火花（亮头 + 短拖尾，带轻微下坠）
+        for (const sp of f.sparks) {
+          const dist = R * sp.s + cw * 0.14;
+          const dx = Math.cos(sp.a);
+          const dy = Math.sin(sp.a);
+          const px = cx + dx * dist;
+          const py = cy + dy * dist + ch * 0.55 * e * e;
+          const tail = cw * sp.trail * (0.35 + 0.65 * ease) * 0.42;
+          const col = sp.white ? pal.flash : sp.color;
+          ctx.globalAlpha = clamp(fade * (sp.white ? 1 : 0.96), 0, 1);
+          ctx.strokeStyle = col;
+          ctx.lineWidth = Math.max(1.4, cw * sp.size);
+          ctx.beginPath();
+          ctx.moveTo(px - dx * tail, py - dy * tail);
+          ctx.lineTo(px, py);
+          ctx.stroke();
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.arc(px, py, Math.max(1.3, cw * sp.size * 0.62), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
     // 得分浮字
     for (const pop of g.popups) {
       const k = clamp(pop.t / pop.duration, 0, 1);
