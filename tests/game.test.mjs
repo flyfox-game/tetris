@@ -1616,8 +1616,14 @@ test('叠彩 · PASTEL STACK 端到端验收', async (t) => {
       const tcRect = tc.getBoundingClientRect();
       const sg = document.getElementById('screenGame');
       const mini = document.querySelector('.score-mobile-stats');
+      const scoreCardEl = document.querySelector('.score-card');
+      const scoreCard = scoreCardEl.getBoundingClientRect();
+      const scBorder = parseFloat(getComputedStyle(scoreCardEl).borderLeftWidth);
+      const scoreKids = [...scoreCardEl.querySelectorAll('.hud-card__top, .hud-card__top > *, .score-value, .score-mobile-stats, .score-mobile-stats > *')];
+      const scoreOverflow = scoreKids.filter((k) => { const s = k.getBoundingClientRect(); return s.right > scoreCard.right - scBorder + 0.6 || s.left < scoreCard.left + scBorder - 0.6 || s.bottom > scoreCard.bottom - scBorder + 0.6; }).length;
       return {
         sw: document.documentElement.scrollWidth, iw: window.innerWidth,
+        scoreCard: { l: scoreCard.left, r: scoreCard.right, w: scoreCard.width }, scoreOverflow,
         bf: { l: bf.left, r: bf.right, t: bf.top, b: bf.bottom, w: bf.width, h: bf.height },
         canvasW: cv.width, canvasH: cv.height, cssW: cv.clientWidth, cssH: cv.clientHeight,
         cvRect: { l: cvRect.left, r: cvRect.right, w: cvRect.width },
@@ -1652,6 +1658,10 @@ test('叠彩 · PASTEL STACK 端到端验收', async (t) => {
     assert.ok(Math.abs(mobileGame.wrap.l - mobileGame.next.l) <= 1 && Math.abs(mobileGame.wrap.r - mobileGame.next.r) <= 1, '手机预览区域外缘应与「下一个」卡片对齐');
     assert.ok(Math.abs(mobileGame.wrap.w - mobileGame.cssW) <= 1, '手机预览区域宽度应等于棋盘 Canvas 宽度：' + mobileGame.wrap.w + ' vs ' + mobileGame.cssW);
     assert.ok(Math.abs(mobileGame.wrap.l - mobileGame.cvRect.l) <= 1 && Math.abs(mobileGame.wrap.r - mobileGame.cvRect.r) <= 1, '手机虚线预览区域应与棋盘 Canvas 左右对齐');
+    // 顶部得分条宽度与棋盘一致：得分条外宽 = 棋盘外框 = 「下一个」卡片，左右对齐，内部文字不溢出
+    assert.ok(Math.abs(mobileGame.scoreCard.w - mobileGame.bf.w) <= 1 && Math.abs(mobileGame.scoreCard.w - mobileGame.next.w) <= 1, '手机顶部得分条宽度应等于棋盘宽度：' + mobileGame.scoreCard.w + ' vs ' + mobileGame.bf.w);
+    assert.ok(Math.abs(mobileGame.scoreCard.l - mobileGame.bf.l) <= 1 && Math.abs(mobileGame.scoreCard.r - mobileGame.bf.r) <= 1, '手机顶部得分条应与棋盘左右对齐');
+    assert.equal(mobileGame.scoreOverflow, 0, '手机顶部得分条内的文字与徽标不得溢出卡片');
     // 手机竖屏同样要求：预览方块与棋盘方块等大（画布高 4 格，单格 CSS / 内部像素均对齐，宽预览区中居中）
     assert.ok(mobileGame.nextCssW > mobileGame.nextCssH, '手机预览画布应为宽矩形，积木居中摆放');
     assert.ok(Math.abs(mobileGame.nextCellCssH - mobileGame.cssW / 10) <= 0.6, '手机预览方块应与棋盘方块等大：预览 ' + mobileGame.nextCellCssH + ' vs 棋盘 ' + (mobileGame.cssW / 10));
@@ -1706,7 +1716,7 @@ test('叠彩 · PASTEL STACK 端到端验收', async (t) => {
     await b.press('Escape', 100);
     await b.press('Escape', 100);
 
-    // 其他视口：棋盘外框宽度 = 顶部 / 右侧预览区域宽度 = 棋盘 Canvas 宽度，「下一个」卡片保留内边距居中罩在其外
+    // 其他视口：棋盘外框 = 「下一个」预览卡片 = 预览区域 = 棋盘 Canvas 等宽；≤ 980 px 时顶部得分条也与棋盘等宽且不溢出
     for (const [w, h, mob] of [[1366, 768, false], [1024, 768, false], [980, 800, false], [820, 1180, true], [360, 640, true]]) {
       await b.setViewport(w, h, mob);
       await b.reload();
@@ -1717,7 +1727,12 @@ test('叠彩 · PASTEL STACK 端到端验收', async (t) => {
         const cv = document.getElementById('boardCanvas').getBoundingClientRect();
         const nc = document.querySelector('.next-card').getBoundingClientRect();
         const nw = document.querySelector('.next-wrap').getBoundingClientRect();
-        return { frW: bf.width, cvW: cv.width, cvL: cv.left, cvR: cv.right, wrapW: nw.width, wrapL: nw.left, wrapR: nw.right, cardW: nc.width, cardC: nc.left + nc.width / 2, frC: bf.left + bf.width / 2, sw: document.documentElement.scrollWidth, iw: innerWidth };
+        const scEl = document.querySelector('.score-card');
+        const sc = scEl.getBoundingClientRect();
+        const scBorder = parseFloat(getComputedStyle(scEl).borderLeftWidth);
+        const scKids = [...scEl.querySelectorAll('.hud-card__top, .hud-card__top > *, .score-value, .score-mobile-stats, .score-mobile-stats > *')];
+        const scOverflow = scKids.filter((k) => { const r = k.getBoundingClientRect(); return r.right > sc.right - scBorder + 0.6 || r.left < sc.left + scBorder - 0.6 || r.bottom > sc.bottom - scBorder + 0.6; }).length;
+        return { frW: bf.width, frL: bf.left, frR: bf.right, cvW: cv.width, cvL: cv.left, cvR: cv.right, wrapW: nw.width, wrapL: nw.left, wrapR: nw.right, cardW: nc.width, cardC: nc.left + nc.width / 2, frC: bf.left + bf.width / 2, scoreW: sc.width, scoreL: sc.left, scoreR: sc.right, scOverflow, sw: document.documentElement.scrollWidth, iw: innerWidth };
       })()`);
       assert.ok(Math.abs(geo.wrapW - geo.frW) <= 1, w + '×' + h + ' 下棋盘宽度应等于预览区域宽度：' + geo.frW + ' vs ' + geo.wrapW);
       assert.ok(Math.abs(geo.frW - geo.cvW) <= 1, w + '×' + h + ' 下棋盘外框宽度应等于棋盘 Canvas 宽度：' + geo.frW + ' vs ' + geo.cvW);
@@ -1726,6 +1741,9 @@ test('叠彩 · PASTEL STACK 端到端验收', async (t) => {
         assert.ok(Math.abs(geo.cardC - geo.frC) <= 1, w + '×' + h + ' 下「下一个」卡片应与棋盘水平居中对齐');
         assert.ok(Math.abs(geo.wrapW - geo.cvW) <= 1, w + '×' + h + ' 手机 / 窄屏预览区域宽度应等于棋盘 Canvas 宽度');
         assert.ok(Math.abs(geo.wrapL - geo.cvL) <= 1 && Math.abs(geo.wrapR - geo.cvR) <= 1, w + '×' + h + ' 预览区域应与棋盘 Canvas 左右对齐');
+        assert.ok(Math.abs(geo.scoreW - geo.frW) <= 1 && Math.abs(geo.scoreW - geo.cardW) <= 1, w + '×' + h + ' 顶部得分条宽度应等于棋盘宽度：' + geo.scoreW + ' vs ' + geo.frW);
+        assert.ok(Math.abs(geo.scoreL - geo.frL) <= 1 && Math.abs(geo.scoreR - geo.frR) <= 1, w + '×' + h + ' 顶部得分条应与棋盘左右对齐');
+        assert.equal(geo.scOverflow, 0, w + '×' + h + ' 顶部得分条内文字不得溢出卡片');
       }
       assert.ok(geo.sw <= geo.iw + 1, w + '×' + h + ' 不应横向溢出：' + geo.sw + ' vs ' + geo.iw);
     }
